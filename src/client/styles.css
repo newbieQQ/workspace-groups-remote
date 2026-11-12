@@ -9,6 +9,14 @@
   overflow:hidden;
 }
 
+/* Remote SSH's legacy title matcher appends a globe to the first SVG it
+   finds. Our row starts with a disclosure slot, so the badge can land on the
+   wrong icon. Suppress only that injected decoration within this tree; keep
+   the node in place so the remote plugin's observer does not reinsert it. */
+.wgRoot [data-rssh-globe] {
+  display:none !important;
+}
+
 .wgSectionHeader {
   flex:none;
   align-items:center;
