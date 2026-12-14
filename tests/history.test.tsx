@@ -32,10 +32,11 @@ it('expands each folder independently, restores order, and hides empty toggles',
   try {
     render(7)
     expect(ids()).toEqual(['Anew','Bnew'])
-    expect(el.textContent).toContain('展开更早的会话（1）')
+    expect(el.querySelector('button')?.textContent).toBe('展开更早的会话')
+    expect(el.querySelector('button')?.title).toBe('展开更早的会话（1）')
     click()
     expect(ids()).toEqual(['A','Anew','Bnew'])
-    expect(el.textContent).toContain('收起更早的会话')
+    expect(el.querySelector('button')?.textContent).toBe('收起更早的会话')
     click()
     expect(ids()).toEqual(['Anew','Bnew'])
     render(10)
