@@ -538,8 +538,8 @@
 
 /* Sessions hanging off a folder row: one indent step deeper than a plain
    session title (74 → 90). */
-.wgSessionNested {
-  padding-left:70px;
+.wgSessionRow.wgSessionNested, .wgSessionNested + .wgSessionOverflow {
+  --wg-session-inset:70px;
 }
 
 .wgTreeWrap {
@@ -628,18 +628,23 @@
   position:relative;
 }
 
+.wgSessionRow, .wgSessionOverflow {
+  --wg-session-inset:54px;
+  --wg-status-width:14px;
+  --wg-session-gap:6px;
+}
 .wgSessionRow {
   cursor:pointer;
   user-select:none;
   border-radius:6px;
   align-items:center;
-  gap:6px;
+  gap:var(--wg-session-gap);
   height:28px;
   /* Nesting step: group label 42 → project label 58 → session title 74, i.e. a
      uniform 16px per level. The session used to start at 40 (+20 for the status
      slot = 60), which sat only 2px right of its project label and read as the
      same level. */
-  padding:0 4px 0 54px;
+  padding:0 4px 0 var(--wg-session-inset);
   display:flex;
 }
 
@@ -659,7 +664,7 @@
   flex:none;
   justify-content:center;
   align-items:center;
-  width:14px;
+  width:var(--wg-status-width);
   height:14px;
   display:inline-flex;
 }
@@ -1954,6 +1959,10 @@
 }
 .wgDays { padding:2px 5px; white-space:nowrap; background:color-mix(in srgb,currentColor 6%,transparent); }
 /* @native-session-overflow */
+.wgRoot .wgSessionOverflow {
+  box-sizing:border-box;
+  padding-left:calc(var(--wg-session-inset) + var(--wg-status-width) + var(--wg-session-gap));
+}
 .wgDays:hover, .wgHistoryForm button:hover { background:color-mix(in srgb,currentColor 9%,transparent); }
 .wgHistoryForm { display:flex; align-items:center; flex-wrap:wrap; gap:4px; padding:2px 10px 7px; font-size:12px; }
 .wgHistoryForm input { width:56px; font:inherit; background:transparent; color:inherit; border:1px solid color-mix(in srgb,currentColor 25%,transparent); border-radius:4px; padding:3px; }
