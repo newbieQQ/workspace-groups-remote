@@ -1955,12 +1955,12 @@
 .wgDays { padding:2px 5px; white-space:nowrap; background:color-mix(in srgb,currentColor 6%,transparent); }
 .wgHistoryToggle {
   display:flex; box-sizing:border-box; width:100%; min-height:28px;
-  align-items:center; justify-content:center; gap:9px; padding:4px 10px;
+  align-items:center; justify-content:center; gap:6px; padding:4px 10px;
   color:var(--dsw-fg-3,var(--dsw-fg-2,inherit)); line-height:18px;
   text-align:center; white-space:nowrap; font-weight:400;
 }
 .wgHistoryToggle::before, .wgHistoryToggle::after {
-  content:''; flex:0 1 32px; height:1px; background:currentColor; opacity:.35;
+  content:''; flex:0 1 14px; height:1px; background:currentColor; opacity:.28;
 }
 .wgHistoryToggle:hover, .wgHistoryToggle:focus-visible { color:var(--dsw-fg-1,inherit); }
 .wgDays:hover, .wgHistoryForm button:hover { background:color-mix(in srgb,currentColor 9%,transparent); }

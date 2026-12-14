@@ -218,8 +218,8 @@ export type WorkspaceGroupsDict = LocaleDictOf<'workspaceGroups'>
 /** Simplified Chinese dictionary. */
 export const zh: WorkspaceGroupsDict = {
   'section.workspaces': '工作区',
-  'history.more': '展开更早的会话',
-  'history.less': '收起更早的会话',
+  'history.more': '更早会话',
+  'history.less': '收起',
   'history.days': '显示最近天数',
   'history.unit': '天',
   'history.save': '保存',
@@ -427,8 +427,8 @@ export const zh: WorkspaceGroupsDict = {
 /** English dictionary. */
 export const en: WorkspaceGroupsDict = {
   'section.workspaces': 'Workspaces',
-  'history.more': 'Show older sessions',
-  'history.less': 'Hide older sessions',
+  'history.more': 'Older sessions',
+  'history.less': 'Collapse',
   'history.days': 'Days to show',
   'history.unit': 'd',
   'history.save': 'Save',
