@@ -68,6 +68,16 @@ function isRequested(specifier: string): boolean {
   return (CLIENT_EXTERNALS as readonly string[]).includes(specifier)
 }
 
+// WorkspaceBrowser owns a private CSS module, not an exported button.
+// Reuse its compiled rules even when the stock sidebar slot is unmounted.
+function sessionOverflowCss(): string {
+  const bundle = readFileSync(fileURLToPath(import.meta.resolve('@deepseek-ai/dsh-client-ui-workspace/client')), 'utf8')
+  const base = bundle.match(/\.([\w-]+_sessionOverflowButton)\{([^}]+)\}/)
+  const hover = bundle.match(/\.[\w-]+_sessionOverflowButton:hover\{([^}]+)\}/)
+  if (!base || !hover || !base[2]?.includes('padding:')) throw new Error('Review DSH WorkspaceBrowser sessionOverflowButton styles')
+  return `.wgRoot .wgSessionOverflow{${base[2]}}@media (hover:hover){.wgRoot .wgSessionOverflow:hover{${hover[1]}}}`
+}
+
 const INLINE_CSS_QUERY = '?inline'
 const CSS_VIRTUAL_PREFIX = '\0dsh-workspace-groups-inline-css:'
 const CSS_VIRTUAL_SUFFIX = '.mjs'
@@ -154,7 +164,8 @@ function clientConfig(): UserConfig {
           if (!virtualId.startsWith(CSS_VIRTUAL_PREFIX)) return null
           const fileId = virtualId.slice(CSS_VIRTUAL_PREFIX.length, -CSS_VIRTUAL_SUFFIX.length)
           this.addWatchFile(fileId)
-          const source = await readFile(fileId)
+          const text = await readFile(fileId, 'utf8')
+          const source = Buffer.from(text.replace('/* @native-session-overflow */', sessionOverflowCss))
           const { code } = transform({ filename: fileId, code: source, minify: true })
           return `export default ${JSON.stringify(code.toString())};`
         },

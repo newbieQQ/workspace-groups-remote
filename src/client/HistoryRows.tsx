@@ -17,12 +17,11 @@ export function HistoryRows({ rows, current, now, t, children }: {
   const recent = recentSessions(rows, current, now, days)
   const hidden = rows.length - recent.length
   const expanded = expandedDays === days
-  const label = t(expanded ? 'history.less' : 'history.more')
+  const label = expanded ? t('history.less') : t('history.more').replace('{n}', String(hidden))
   return <>
     {(expanded ? rows : recent).map(children)}
     {hidden > 0 && (
-      <button type="button" className="wgHistoryToggle" aria-expanded={expanded}
-        title={`${label}（${hidden}）`}
+      <button type="button" className="wgSessionOverflow" aria-expanded={expanded}
         onClick={() => setExpandedDays(expanded ? null : days)}>
         {label}
       </button>

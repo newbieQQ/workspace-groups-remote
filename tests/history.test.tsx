@@ -41,8 +41,8 @@ it('expands each folder independently, restores order, and hides empty toggles',
   try {
     render(7)
     expect(ids()).toEqual(shown)
-    expect(el.querySelector('button')?.textContent).toBe('更早会话')
-    expect(el.querySelector('button')?.title).toBe('更早会话（1）')
+    expect(el.querySelector('button')?.textContent).toBe('展开其余 1 个会话')
+    expect(el.querySelector('button')?.getAttribute('aria-expanded')).toBe('false')
     click()
     expect(ids()).toEqual(['A', ...shown])
     expect(el.querySelector('button')?.textContent).toBe('收起')
