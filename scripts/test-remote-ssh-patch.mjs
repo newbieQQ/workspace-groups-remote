@@ -388,7 +388,7 @@ check(src.includes('resolveRemoteCanonical'), 'built artifact carries the patch'
 // the built bundle, so an upstream anchor drift is caught here too.
 console.log('client factory transform (settings face)')
 {
-  const generated = readFileSync(join(root, 'src/client/remote-ssh-factory.generated.mjs'), 'utf8')
+  const generated = readFileSync(join(root, 'src/ssh/adapter/remote-ssh-factory.generated.mjs'), 'utf8')
   check(generated.includes('export default (require, compose) => {'), 'generated factory accepts the compose seam')
   check(generated.includes('compose.createSettingsSection({ api: api })'), 'settings registration builds the source component')
   check(generated.includes('settingsComponent = SettingsSection;'), 'vendored settings face stays as the fallback')

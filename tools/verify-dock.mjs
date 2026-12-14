@@ -22,7 +22,7 @@ const read = (relative) => readFileSync(join(root, relative), 'utf8')
 
 // Node ≥ 22.18 strips TypeScript types on import, which lets the shared
 // predicate be tested directly instead of copied into this script.
-const { isDockedCategoryKey } = await import('../src/client/tree.ts')
+const { isDockedCategoryKey } = await import('../src/workspace/sidebar/tree.ts')
 
 // 1. predicate ---------------------------------------------------------------
 const docked = ['未归类', '未分类', '未分组', '未排序', '待归类', 'ungrouped', 'Uncategorized', 'UNSORTED', ' 未归类 ']
@@ -35,7 +35,7 @@ for (const key of notDocked) {
 }
 
 // 2. render wiring -----------------------------------------------------------
-const browser = read('src/client/GroupsBrowser.tsx')
+const browser = read('src/workspace/sidebar/GroupsBrowser.tsx')
 assert.match(browser, /splitDockedCategory\(groups\)/, 'the docked bucket is split out of the derived groups')
 assert.match(browser, /\{treeGroups\.map\(categorySectionNode\)\}/, 'the tree renders the categories without the bucket')
 assert.match(browser, /className="wgDock"/, 'the bottom dock container is rendered')
@@ -50,7 +50,7 @@ assert.match(browser, /tree=\{searchTreeForBody\}/, 'search results use the buck
 assert.match(browser, /dockCategory === undefined && \(/, 'an empty tree that only holds the dock is not "no workspaces"')
 
 // 3. stylesheet --------------------------------------------------------------
-const css = read('src/client/styles.css')
+const css = read('src/workspace/ui/styles.css')
 const block = (selector) => {
   const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   const match = new RegExp(`(?:^|\\n)(${escaped} \\{)`).exec(css)

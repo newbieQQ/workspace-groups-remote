@@ -8,8 +8,8 @@
  * that keeps a successful probe with a warning as a warning.
  */
 import { describe, expect, it, vi } from 'vitest'
-import type { GuardDraft, ImportSummary, PrefsDraft } from '../src/client/rssh-settings/model.ts'
-import type { RemoteSshWorkspace, SshConfigHost } from '../src/client/rssh-settings/contract.ts'
+import type { GuardDraft, ImportSummary, PrefsDraft } from '../src/ssh/settings/model.ts'
+import type { RemoteSshWorkspace, SshConfigHost } from '../src/ssh/settings/contract.ts'
 import {
   apiErrorMessage,
   bytesToGibText,
@@ -38,8 +38,8 @@ import {
   toUpdateWorkspaceGuardsPayload,
   toggleHostSelection,
   validateConnectionForm,
-} from '../src/client/rssh-settings/model.ts'
-import type { SaveProfilePayload } from '../src/client/rssh-settings/contract.ts'
+} from '../src/ssh/settings/model.ts'
+import type { SaveProfilePayload } from '../src/ssh/settings/contract.ts'
 
 /* ------------------------------------------------------------------ */
 /* Fixtures                                                            */

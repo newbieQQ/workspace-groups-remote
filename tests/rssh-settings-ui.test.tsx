@@ -12,8 +12,8 @@ import React, { act } from 'react'
 import type { ReactNode } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createSettingsSection } from '../src/client/rssh-settings/index.tsx'
-import { zh } from '../src/client/rssh-settings/i18n.ts'
+import { createSettingsSection } from '../src/ssh/settings/index.tsx'
+import { zh } from '../src/ssh/settings/i18n.ts'
 import type {
   RemoteSshApi,
   RemoteSshPrefs,
@@ -24,7 +24,7 @@ import type {
   SshConfigHost,
   UpdateWorkspaceGuardsPayload,
   SettingsTranslate,
-} from '../src/client/rssh-settings/contract.ts'
+} from '../src/ssh/settings/contract.ts'
 
 /* ------------------------------------------------------------------ */
 /* Primitive mock (the face only relies on Modal/Button from primitives) */

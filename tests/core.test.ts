@@ -17,9 +17,9 @@ import {
   resolveCategory,
   ruleDisplayName,
   takenCategoryNames,
-} from '../src/core/matcher.ts'
-import { parseGroupsConfig } from '../src/host-config.ts'
-import { UNCATEGORIZED_LABEL, type GroupsConfig, type ManualGroups } from '../src/core/types.ts'
+} from '../src/workspace/groups/matcher.ts'
+import { parseGroupsConfig } from '../src/workspace/groups/host-config.ts'
+import { UNCATEGORIZED_LABEL, type GroupsConfig, type ManualGroups } from '../src/workspace/groups/types.ts'
 
 const CONFIG: GroupsConfig = {
   categories: [

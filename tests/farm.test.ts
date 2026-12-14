@@ -7,7 +7,7 @@ import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { buildFarm, defaultFarmRoot, farmDirectoryName, removeFarm } from '../src/host-farm.ts'
+import { buildFarm, defaultFarmRoot, farmDirectoryName, removeFarm } from '../src/workspace/farm/host-farm.ts'
 
 const previousHome = process.env.DSH_HOME
 let scratch = ''

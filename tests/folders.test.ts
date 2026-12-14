@@ -8,8 +8,8 @@ import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promis
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { Readable } from 'node:stream'
 import { apply } from '../src/index.ts'
-import type { GroupsContext, GroupsWebRoute } from '../src/context-types.ts'
-import * as hostFolders from '../src/host-folders.ts'
+import type { GroupsContext, GroupsWebRoute } from '../src/shared/context-types.ts'
+import * as hostFolders from '../src/workspace/folders/host-folders.ts'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 import {
@@ -29,13 +29,13 @@ import {
   type FolderMember,
   type FoldersDocument,
   type WorkspaceFolderEntry,
-} from '../src/core/folders.ts'
+} from '../src/workspace/folders/folders.ts'
 import {
   parseFoldersDocument,
   readFoldersDocument,
   validateFoldersDocument,
   writeFoldersDocument,
-} from '../src/host-folders.ts'
+} from '../src/workspace/folders/host-folders.ts'
 
 const BASE = 'C:\\work\\project'
 const EXTRA = 'C:\\work\\extra'

@@ -11,12 +11,12 @@ import {
   readManualGroups,
   validateManualGroups,
   writeManualGroups,
-} from '../src/host-manual.ts'
-import { UNCATEGORIZED_LABEL, type ManualGroups } from '../src/core/types.ts'
+} from '../src/workspace/groups/host-manual.ts'
+import { UNCATEGORIZED_LABEL, type ManualGroups } from '../src/workspace/groups/types.ts'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { Readable } from 'node:stream'
 import { apply } from '../src/index.ts'
-import type { GroupsContext, GroupsWebRoute } from '../src/context-types.ts'
+import type { GroupsContext, GroupsWebRoute } from '../src/shared/context-types.ts'
 
 const RULE_NAMES = ['DSH 插件', '个人项目']
 

@@ -198,7 +198,7 @@ body = body.replace(ROOT_LABEL_OLD, ROOT_LABEL_NEW)
 // [workspace-groups-remote patch] Settings face replacement.
 // Upstream's settings face (SettingsSection, ~280 lines of compiled JS) is
 // replaced at build time by the maintainable source component in
-// src/client/rssh-settings. The merged client entry passes a `compose` object
+// src/ssh/settings. The merged client entry passes a `compose` object
 // into this factory (createSettingsSection + dictionary namespace); the
 // vendored component stays as a fallback for a factory invoked without one
 // (older entry, verification harness). Anchor-asserted like every other
@@ -215,7 +215,7 @@ const SETTINGS_REGISTRATION_OLD = `        slots.inject("settings.section", func
         });`
 
 const SETTINGS_REGISTRATION_NEW = `        // [workspace-groups-remote patch] Settings face replacement:
-        // the maintainable source component (src/client/rssh-settings) owns
+        // the maintainable source component (src/ssh/settings) owns
         // the page; allocate it once per registration and keep upstream's
         // SettingsSection as the fallback when compose is absent. The
         // dictionary namespace comes from compose so the slot renderer
@@ -273,5 +273,5 @@ for (const required of [
 ]) {
   if (!out.includes(required)) throw new Error('remote-ssh client: expected transformed form missing: ' + required)
 }
-writeFileSync(join(root, 'src/client/remote-ssh-factory.generated.mjs'), out)
-console.log('remote-ssh client factory -> src/client/remote-ssh-factory.generated.mjs')
+writeFileSync(join(root, 'src/ssh/adapter/remote-ssh-factory.generated.mjs'), out)
+console.log('remote-ssh client factory -> src/ssh/adapter/remote-ssh-factory.generated.mjs')

@@ -12,10 +12,10 @@
 import { describe, expect, it } from 'vitest'
 import type { SessionListState, SessionSummary } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { WorkspaceView } from '@deepseek-ai/dsh-api-workspace-controller/client'
-import { allSessions, runningSessions } from '../src/client/quick.ts'
-import { currentSessionId, deriveGroups, deriveSearchGroups, deriveTopLevel } from '../src/client/tree.ts'
-import type { GroupsConfig, ManualGroups } from '../src/core/types.ts'
-import type { FoldersDocument } from '../src/core/folders.ts'
+import { allSessions, runningSessions } from '../src/workspace/quick/quick.ts'
+import { currentSessionId, deriveGroups, deriveSearchGroups, deriveTopLevel } from '../src/workspace/sidebar/tree.ts'
+import type { GroupsConfig, ManualGroups } from '../src/workspace/groups/types.ts'
+import type { FoldersDocument } from '../src/workspace/folders/folders.ts'
 
 const CONFIG: GroupsConfig = {
   categories: [

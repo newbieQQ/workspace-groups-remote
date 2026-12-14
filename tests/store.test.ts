@@ -14,7 +14,7 @@ import {
   setCategoryExpandedImpl,
   setWorkspaceExpandedImpl,
   type GroupsViewState,
-} from '../src/client/store-core.ts'
+} from '../src/workspace/state/store-core.ts'
 
 function freshState(): GroupsViewState {
   return { categoryExpansion: {}, workspaceExpansion: {} }

@@ -2,10 +2,10 @@
 import React, { act } from 'react'
 import { createRoot } from 'react-dom/client'
 import { expect, it } from 'vitest'
-import { HistoryRows } from '../src/client/HistoryRows.tsx'
-import { recentSessions } from '../src/client/history.ts'
-import type { SessionNode } from '../src/client/tree.ts'
-import { zh } from '../src/client/locales.ts'
+import { HistoryRows } from '../src/workspace/history/HistoryRows.tsx'
+import { recentSessions } from '../src/workspace/history/history.ts'
+import type { SessionNode } from '../src/workspace/sidebar/tree.ts'
+import { zh } from '../src/workspace/ui/locales.ts'
 const day = 86400000
 const now = 100 * day
 const row = (id: string, age: number, extra = {}) => ({ id, updatedAt: now - age, ...extra }) as SessionNode

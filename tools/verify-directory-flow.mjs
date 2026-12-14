@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { directoryFlowFromEntry } from '../src/client/directory-flow.ts'
+import { directoryFlowFromEntry } from '../src/workspace/directories/directory-flow.ts'
 assert.equal(directoryFlowFromEntry(undefined), null)
 const component = () => null
 const workspaces = { create() {} }

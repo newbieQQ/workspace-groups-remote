@@ -28,7 +28,7 @@ import type {
   TestConnectionResponse,
   UpdateWorkspaceGuardsPayload,
   UpdateWorkspaceGuardsResponse,
-} from '../../src/client/rssh-settings/contract.ts'
+} from '../../src/ssh/settings/contract.ts'
 
 export type PreviewScene =
   | 'default'

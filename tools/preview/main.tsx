@@ -1,7 +1,7 @@
 /**
  * Entry of the ISOLATED Remote-SSH settings preview.
  *
- * Renders the REAL built section (`src/client/rssh-settings/index.tsx` →
+ * Renders the REAL built section (`src/ssh/settings/index.tsx` →
  * `createSettingsSection({ api })`) under a stand-in DSH settings panel,
  * against the fake `/remote-ssh/api` layer. Nothing here touches the running
  * DSH GUI, the daily profile or node_modules.
@@ -14,7 +14,7 @@
 import { useEffect } from 'react'
 import { createRoot } from 'react-dom/client'
 import { createSettingsSection } from '#rssh-settings'
-import { SETTINGS_CSS } from '../../src/client/rssh-settings/styles.ts'
+import { SETTINGS_CSS } from '../../src/ssh/settings/styles.ts'
 import previewCss from './preview.css?inline'
 import { createFakeApi, isPreviewScene } from './fake-api.ts'
 import { EXPECTED_MOUNT_TEXT, makeT } from './translate.ts'

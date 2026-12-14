@@ -1,4 +1,4 @@
-import type { GroupsContext } from './context-types.ts';
+import type { GroupsContext } from './shared/context-types.ts';
 /** Plugin identity for cordis.yml rows. */
 export declare const name = "workspace-groups-local";
 /** Services required before mounting: the webserver route. */

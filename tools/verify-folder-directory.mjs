@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { createWorkspaceDirectory, remoteFolderWorkspace, validateFolderName } from '../src/client/folder-directory.ts'
+import { createWorkspaceDirectory, remoteFolderWorkspace, validateFolderName } from '../src/workspace/directories/folder-directory.ts'
 
 const mirror = 'C:\\Users\\test\\.dsh\\remote-workspaces\\one'
 const base = 'C:\\Users\\test\\.dsh\\remote-workspaces'

@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { transform } from 'lightningcss'
-const source = readFileSync(new URL('../src/client/styles.css', import.meta.url), 'utf8')
+const source = readFileSync(new URL('../src/workspace/ui/styles.css', import.meta.url), 'utf8')
 transform({ filename: 'styles.css', code: Buffer.from(source) })
 const rule = selector => {
   const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
@@ -78,7 +78,7 @@ assert.ok(rule('.wgDefaultWorkspaceBar .wgProjectRow').includes('flex:none;'), '
 // E. The markup backs the CSS: every row hands its rest-state label (member
 // count or session time) AND its buttons to the one trailing slot, so both right
 // edges are the same box edge.
-const rowsSource = readFileSync(new URL('../src/client/rows.tsx', import.meta.url), 'utf8')
+const rowsSource = readFileSync(new URL('../src/workspace/sidebar/rows.tsx', import.meta.url), 'utf8')
 const trailStarts = [...rowsSource.matchAll(/<span className="wgRowTrail">/g)].map(match => match.index ?? -1)
 assert.equal(trailStarts.length, 4, 'category, workspace, folder and session rows each get one trailing slot')
 const restStateClasses = ['wgCategoryCount', 'wgProjectCount', 'wgFolderCount', 'wgSessionTime']

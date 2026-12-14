@@ -18,8 +18,8 @@ import { apply } from '../src/index.ts'
 import { join } from 'node:path'
 import { tmpdir } from 'node:os'
 
-const coreUrl = new URL('../src/core/folders.ts', import.meta.url)
-const hostUrl = new URL('../src/host-folders.ts', import.meta.url)
+const coreUrl = new URL('../src/workspace/folders/folders.ts', import.meta.url)
+const hostUrl = new URL('../src/workspace/folders/host-folders.ts', import.meta.url)
 
 const {
   addFolder,

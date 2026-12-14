@@ -5,7 +5,7 @@
  * One command: build the isolated preview bundle → serve it locally → drive a
  * headless Chrome over CDP → save real rendered screenshots.
  *
- * It renders the REAL section component (`src/client/rssh-settings/index.tsx`)
+ * It renders the REAL section component (`src/ssh/settings/index.tsx`)
  * bundled by Vite, mounted with the fake `/remote-ssh/api` layer. Screenshots
  * are therefore real renders of the built component, NOT mockups, and the page
  * is clearly labelled 隔离预览.
@@ -33,7 +33,7 @@ import { fileURLToPath } from 'node:url'
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(HERE, '..')
 const PREVIEW_DIR = path.join(ROOT, 'tools', 'preview')
-const REAL_COMPONENT = path.join(ROOT, 'src', 'client', 'rssh-settings', 'index.tsx')
+const REAL_COMPONENT = path.join(ROOT, 'src', 'ssh', 'settings', 'index.tsx')
 const MODAL_STUB = path.join(PREVIEW_DIR, 'modal-stub.tsx')
 const CHROME_PATH = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe'
 const OUT_DIR = path.join(ROOT, 'screenshots', 'remote-ssh-settings')
@@ -1013,7 +1013,7 @@ async function main() {
     const selectedScenes = ONLY ? scenes.filter(scene => ONLY.includes(scene.name)) : scenes
     const results = []
     const failures = []
-    const runLog = [`run at ${new Date().toISOString()}`, `component: src/client/rssh-settings/index.tsx`]
+    const runLog = [`run at ${new Date().toISOString()}`, `component: src/ssh/settings/index.tsx`]
     for (const scene of selectedScenes) {
       try {
         const result = await runScene(cdp, scene, { outDir })
@@ -1037,7 +1037,7 @@ async function main() {
     const manifest = {
       isolatedPreview: true,
       note: '真实组件 + 假 /remote-ssh/api 数据，在 headless Chrome 中渲染截图；不是 AI 效果图，未修改 DSH GUI / daily profile / node_modules。',
-      component: 'src/client/rssh-settings/index.tsx',
+      component: 'src/ssh/settings/index.tsx',
       builtAt: new Date().toISOString(),
       screenshots: results.map(result => {
         const scene = scenes.find(item => item.name === path.basename(result.filePath, '.png'))

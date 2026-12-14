@@ -3,7 +3,7 @@
  * directory is a subfolder of THIS project or a brand-new cloud workspace.
  */
 import { describe, expect, it } from 'vitest'
-import { normalizeRemotePath, subfolderOf } from '../src/client/remote-paths.ts'
+import { normalizeRemotePath, subfolderOf } from '../src/ssh/adapter/remote-paths.ts'
 
 describe('normalizeRemotePath', () => {
   it('unifies separators and strips trailing slashes', () => {

@@ -13,7 +13,7 @@ import {
   togglePinTab,
   type SessionTab,
   type SessionTabsState,
-} from '../src/client/tabs.ts'
+} from '../src/workspace/tabs/tabs.ts'
 
 const id = (name: string): SessionId => name as SessionId
 

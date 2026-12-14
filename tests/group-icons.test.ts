@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
-import { GROUP_ICON_IDS, HOST_EXTRA_ICON_IDS, HOST_ICON_IDS, LINE_ICON_IDS } from '../src/core/types.ts'
-import { GROUP_EMOJI_ICONS, GROUP_ICON_LABELS } from '../src/client/group-icon-labels.ts'
-import { SCIENCE_ICON_ART, SCIENCE_ICON_IDS, SCIENCE_ICON_SECTIONS } from '../src/client/group-icons-science.tsx'
-import { LINE_ICON_ART } from '../src/client/group-icons-line.tsx'
-import { parseManualGroups } from '../src/host-manual.ts'
+import { GROUP_ICON_IDS, HOST_EXTRA_ICON_IDS, HOST_ICON_IDS, LINE_ICON_IDS } from '../src/workspace/groups/types.ts'
+import { GROUP_EMOJI_ICONS, GROUP_ICON_LABELS } from '../src/workspace/icons/group-icon-labels.ts'
+import { SCIENCE_ICON_ART, SCIENCE_ICON_IDS, SCIENCE_ICON_SECTIONS } from '../src/workspace/icons/group-icons-science.tsx'
+import { LINE_ICON_ART } from '../src/workspace/icons/group-icons-line.tsx'
+import { parseManualGroups } from '../src/workspace/groups/host-manual.ts'
 
 const legacy = ['folder', 'workspace', 'code', 'plugin', 'skill', 'data', 'database', 'api', 'plan', 'goal', 'light', 'globe', 'archive', 'branch', 'users', 'clock', 'shield', 'checklist', 'sparkle', 'tree']
 
@@ -64,7 +64,7 @@ describe('group icon catalog', () => {
   })
 
   it('maps every native preset to artwork actually exported by the installed host primitives', () => {
-    const rows = readFileSync(new URL('../src/client/rows.tsx', import.meta.url), 'utf8')
+    const rows = readFileSync(new URL('../src/workspace/sidebar/rows.tsx', import.meta.url), 'utf8')
     const declarations = readFileSync(new URL('../node_modules/@deepseek-ai/dsh-client-ui-primitives/lib/types/client/icons/index.d.ts', import.meta.url), 'utf8')
     for (const id of [...HOST_ICON_IDS, ...HOST_EXTRA_ICON_IDS]) {
       /* Anchored at the line start so `check` cannot be satisfied by `archive-check`;
@@ -76,7 +76,7 @@ describe('group icon catalog', () => {
   })
 
   it('merges the self-drawn research and linear artwork into the same preset map', () => {
-    const rows = readFileSync(new URL('../src/client/rows.tsx', import.meta.url), 'utf8')
+    const rows = readFileSync(new URL('../src/workspace/sidebar/rows.tsx', import.meta.url), 'utf8')
     expect(rows).toContain('scienceIconNodes()')
     expect(rows).toContain('lineIconNodes()')
     /* The self-drawn ids must not be claimed by the host-artwork table: the host

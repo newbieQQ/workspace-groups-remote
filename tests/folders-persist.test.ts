@@ -5,8 +5,8 @@
  * deletion helper speaks the SSH plugin's RPC shape.
  */
 import { describe, expect, it } from 'vitest'
-import { FoldersConflictError, loadFolders, saveFolders } from '../src/client/folders-persist.ts'
-import { deleteRemoteWorkspaceRecord } from '../src/client/folder-directory.ts'
+import { FoldersConflictError, loadFolders, saveFolders } from '../src/workspace/folders/folders-persist.ts'
+import { deleteRemoteWorkspaceRecord } from '../src/workspace/directories/folder-directory.ts'
 
 function stubFetch(status: number, body: unknown, capture?: (url: string, init?: RequestInit) => void): typeof fetch {
   return (async (url: string, init?: RequestInit) => {

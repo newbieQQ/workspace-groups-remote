@@ -22,19 +22,25 @@
  *
  * - `GET /workspace-groups/remote-hint?path=...` — presence-only marker hint
  *   at the requested absolute path or ancestors; never returns marker content.
+ * - `POST /workspace-groups/clone` — `{ url, dir }`: clone a Git repository
+ *   into the new directory `<dir>/<repo name>` with `git clone` (no shell).
+ *   Refuses an existing target and a parent that is a remote-ssh mirror.
+ * - `GET /workspace-groups/list-dir?path=...` — read-only listing of the child
+ *   directories of one absolute path (empty = home), for the config page's
+ *   inline folder browser. Names and types only, never file contents.
  *
  * Core workspace.json / session storage is never touched.
  */
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import type { GroupsContext } from './context-types.ts'
-import { defaultConfigPath, readGroupsConfig } from './host-config.ts'
+import type { GroupsContext } from './shared/context-types.ts'
+import { defaultConfigPath, readGroupsConfig } from './workspace/groups/host-config.ts'
 import {
   defaultManualPath,
   parseManualGroups,
   readManualGroups,
   validateManualGroups,
   writeManualGroups,
-} from './host-manual.ts'
+} from './workspace/groups/host-manual.ts'
 import {
   defaultTabsPath,
   documentForTabs,
@@ -43,7 +49,7 @@ import {
   writeTabsDocument,
   type PersistedTab,
   type TabsDocument,
-} from './host-tabs.ts'
+} from './workspace/tabs/host-tabs.ts'
 import {
   defaultFoldersPath,
   defaultRemoteMirrorBase,
@@ -52,8 +58,10 @@ import {
   validateFoldersDocument,
   validateRemoteHintPath,
   writeFoldersDocument,
-} from './host-folders.ts'
-import { buildFarm, removeFarm } from './host-farm.ts'
+} from './workspace/folders/host-folders.ts'
+import { buildFarm, removeFarm } from './workspace/farm/host-farm.ts'
+import { CloneError, resolveCloneTarget, runGitClone } from './workspace/clone/host-clone.ts'
+import { DirError, listLocalDirectories } from './workspace/directories/host-dirs.ts'
 
 /** Plugin identity for cordis.yml rows. */
 export const name = 'workspace-groups-local'
@@ -63,6 +71,9 @@ export const inject = ['webServer']
 
 /** Cap on the PUT body: the overlay is tiny; anything bigger is a client bug. */
 const MAX_MANUAL_BODY_BYTES = 64 * 1024
+
+/** Cap on the clone body: two short strings. */
+const MAX_CLONE_BODY_BYTES = 8 * 1024
 
 /** Error with an HTTP status, mapped to a plain-text 4xx/5xx response. */
 class HttpError extends Error {
@@ -448,4 +459,62 @@ export function apply(ctx: GroupsContext): void {
       writeError(res, 405, 'method not allowed')
     },
   }), '@dsh-xhl/workspace-groups: /workspace-groups/farm route')
+
+  ctx.effect(() => ctx.webServer.register({
+    kind: 'exact',
+    path: '/workspace-groups/clone',
+    handler: async (req, res) => {
+      if (req.method !== 'POST') {
+        writeError(res, 405, 'method not allowed')
+        return
+      }
+      let raw: unknown
+      try {
+        raw = JSON.parse(await readBody(req, MAX_CLONE_BODY_BYTES))
+      } catch (error) {
+        const status = error instanceof HttpError ? error.status : 400
+        writeError(res, status, `workspace-groups: ${error instanceof Error ? error.message : String(error)}`)
+        return
+      }
+      try {
+        const clone = await resolveCloneTarget(raw)
+        await runGitClone(clone.url, clone.dir, clone.target)
+        const body = JSON.stringify({ ok: true, path: clone.target })
+        res.writeHead(200, {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Cache-Control': 'no-store',
+          'Content-Length': Buffer.byteLength(body),
+        })
+        res.end(body)
+      } catch (error) {
+        const status = error instanceof CloneError ? error.status : 500
+        writeError(res, status, `workspace-groups: ${error instanceof Error ? error.message : String(error)}`)
+      }
+    },
+  }), '@dsh-xhl/workspace-groups: /workspace-groups/clone route')
+
+  ctx.effect(() => ctx.webServer.register({
+    kind: 'exact',
+    path: '/workspace-groups/list-dir',
+    handler: async (req, res) => {
+      if (req.method !== 'GET' && req.method !== 'HEAD') {
+        writeError(res, 405, 'method not allowed')
+        return
+      }
+      try {
+        const url = new URL(req.url ?? '', 'http://localhost')
+        const listing = await listLocalDirectories(url.searchParams.get('path'))
+        const body = JSON.stringify({ ok: true, ...listing })
+        res.writeHead(200, {
+          'Content-Type': 'application/json; charset=utf-8',
+          'Cache-Control': 'no-store',
+          'Content-Length': Buffer.byteLength(body),
+        })
+        res.end(req.method === 'HEAD' ? undefined : body)
+      } catch (error) {
+        const status = error instanceof DirError ? error.status : 500
+        writeError(res, status, `workspace-groups: ${error instanceof Error ? error.message : String(error)}`)
+      }
+    },
+  }), '@dsh-xhl/workspace-groups: /workspace-groups/list-dir route')
 }

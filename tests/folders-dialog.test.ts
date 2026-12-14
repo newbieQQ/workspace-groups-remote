@@ -3,8 +3,8 @@ import React, { act } from 'react'
 import { createRoot, type Root } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ComponentProps, ReactNode } from 'react'
-import { FoldersDialog } from '../src/client/FoldersDialog.tsx'
-import { zh } from '../src/client/locales.ts'
+import { FoldersDialog } from '../src/workspace/folders/FoldersDialog.tsx'
+import { zh } from '../src/workspace/ui/locales.ts'
 
 vi.mock('@deepseek-ai/dsh-client-ui-primitives', () => ({
   Button: ({ children, variant: _variant, ...props }: any) => React.createElement('button', props, children),

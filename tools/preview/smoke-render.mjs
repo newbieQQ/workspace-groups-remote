@@ -20,7 +20,7 @@ import { fileURLToPath } from 'node:url'
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const ROOT = path.resolve(HERE, '..', '..')
-const COMPONENT = path.join(ROOT, 'src', 'client', 'rssh-settings', 'index.tsx')
+const COMPONENT = path.join(ROOT, 'src', 'ssh', 'settings', 'index.tsx')
 const MODAL_STUB = path.join(HERE, 'modal-stub.tsx')
 const TEMP = path.join(os.tmpdir(), `rssh-preview-jsdom-${process.pid}`)
 const BUNDLE = path.join(TEMP, 'preview.iife.js')
