@@ -10,7 +10,7 @@ import type { WorkspaceView } from '@deepseek-ai/dsh-api-workspace-controller/cl
 
 /** A session row eligible for quick switching: running, top-level, real. */
 function quickEligible(summary: SessionSummary): boolean {
-  return summary.running === true && summary.origin !== 'subagent' && !summary.blank
+  return summary.running === true && summary.origin !== 'subagent' && summary.origin !== 'side' && !summary.blank
 }
 
 /**
@@ -50,7 +50,7 @@ export function allSessions(
     if (archived.has(id)) continue
     const summary = list.byId[id]
     if (summary === undefined) continue
-    if (summary.origin === 'subagent') continue
+    if (summary.origin === 'subagent' || summary.origin === 'side') continue
     if (summary.blank && summary.id !== current) continue
     out.push(summary)
   }

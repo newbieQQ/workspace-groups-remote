@@ -79,6 +79,10 @@ export type WorkspaceGroupsKey =
   | 'folder.remotePathPlaceholder'
   | 'folder.remotePathOrName'
   | 'folder.createAndAdd'
+  | 'folder.addKind'
+  | 'folder.addKindSubfolder'
+  | 'folder.addKindWorkspace'
+  | 'folder.cloudNoteSubfolder'
   | 'folder.cloudNoteBoth'
   | 'folder.addRemote'
   | 'folder.noProfiles'
@@ -280,6 +284,10 @@ export const zh: WorkspaceGroupsDict = {
   'folder.remotePathPlaceholder': '例如 ~/projects/app',
   'folder.remotePathOrName': '例如 ~/projects/app，或新目录名',
   'folder.createAndAdd': '新建并添加',
+  'folder.addKind': '云端添加方式',
+  'folder.addKindSubfolder': '本项目子目录',
+  'folder.addKindWorkspace': '独立云端工作区',
+  'folder.cloudNoteSubfolder': '会在项目云端根目录下新建该目录并挂进来；不会注册第二个镜像工作区',
   'folder.cloudNoteBoth': '填绝对路径：新建一个云端工作区（带本地镜像）；只填名字：在项目云端根目录下新建该目录并挂进来',
   'folder.addRemote': '添加云端文件夹',
   'folder.noProfiles': '没有可用的 SSH 连接：请先在 remote-ssh 插件中配置连接',
@@ -480,6 +488,10 @@ export const en: WorkspaceGroupsDict = {
   'folder.remotePathPlaceholder': 'e.g. ~/projects/app',
   'folder.remotePathOrName': 'e.g. ~/projects/app, or a new folder name',
   'folder.createAndAdd': 'Create and add',
+  'folder.addKind': 'Cloud add mode',
+  'folder.addKindSubfolder': 'Subfolder of this project',
+  'folder.addKindWorkspace': 'Standalone cloud workspace',
+  'folder.cloudNoteSubfolder': 'Creates that directory under this project’s remote root and attaches it; no second mirror workspace is registered',
   'folder.cloudNoteBoth': 'A path creates a new cloud workspace with its local mirror; a bare name creates that directory under this project’s remote root and attaches it',
   'folder.addRemote': 'Add cloud folder',
   'folder.noProfiles': 'No SSH connection available: configure one in the remote-ssh plugin first',

@@ -43,7 +43,7 @@ describe('group icon catalog', () => {
 
   it('maps every native preset to artwork actually exported by the installed host primitives', () => {
     const rows = readFileSync(new URL('../src/client/rows.tsx', import.meta.url), 'utf8')
-    const declarations = readFileSync(new URL('../node_modules/@deepseek-ai/dsh-client-ui-primitives/lib/types/icons/index.d.ts', import.meta.url), 'utf8')
+    const declarations = readFileSync(new URL('../node_modules/@deepseek-ai/dsh-client-ui-primitives/lib/types/client/icons/index.d.ts', import.meta.url), 'utf8')
     for (const id of GROUP_ICON_IDS.slice(0, 50)) {
       const match = rows.match(new RegExp(`\\b${id}: <(Icon\\w+) />`))
       expect(match, id).not.toBeNull()

@@ -27,7 +27,7 @@
  */
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { SessionSummary } from '@deepseek-ai/dsh-api-session-controller/client'
-import type { SessionStatus } from '@deepseek-ai/dsh-client-ui-session/client'
+import type { SessionStatus } from '@deepseek-ai/dsh-client-ui-session-status/client'
 
 /** One open tab: a session id plus its arrival key (React list identity). */
 export interface SessionTab {

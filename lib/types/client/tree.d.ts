@@ -6,7 +6,7 @@
  */
 import type { SessionListState, SessionSearchResultItem } from '@deepseek-ai/dsh-api-session-controller/client';
 import type { WorkspaceId, WorkspaceView } from '@deepseek-ai/dsh-api-workspace-controller/client';
-import type { SessionStatusSnapshot } from '@deepseek-ai/dsh-client-ui-session/client';
+import type { SessionStatusSnapshot } from '@deepseek-ai/dsh-client-ui-session-status/client';
 import type { SessionId } from '@deepseek-ai/dsh-session/types';
 import { type FoldersDocument } from '../core/folders.ts';
 import { type CategoryAppearance, type GroupsConfig, type ManualGroups } from '../core/types.ts';
@@ -21,7 +21,7 @@ type SessionStatuses = SessionStatusSnapshot;
  * Session retained through the `mainView` reference source (the ui-workspace
  * navigation holds exactly one). Same read the official browser performs.
  * @param list - sessions list snapshot.
- * @returns the retained Session id, or undefined while no Session is selected.
+ * @returns the visible ancestor for a nested view, or the retained session itself.
  */
 export declare function currentSessionId(list: SessionListState): SessionId | undefined;
 /** One top-level session row inside a workspace folder. */

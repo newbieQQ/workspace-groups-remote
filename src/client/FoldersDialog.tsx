@@ -35,16 +35,9 @@ import {
 /** Which kind of folder the add area currently offers. */
 type AddMode = 'local' | 'cloud'
 
-/** Relative path of `picked` inside `root`: '' for the root itself, null outside. */
-function subfolderOf(root: string | null, picked: string): string | null {
-  if (root === null) return null
-  const base = root.trim().replace(/\/+$/u, '')
-  if (base === '') return null
-  if (picked === base) return ''
-  return picked.startsWith(`${base}/`) ? picked.slice(base.length + 1) : null
-}
+import { subfolderOf } from './remote-paths.ts'
 
-export function FoldersDialog({ workspace, entry, t, busy, canOpen, remote, ownerRemotePath, profiles, profilesError, knownWorkspaceIds, initialRemovePath, onClose, onBuildFarm, onAddFolder, onAddRemote, onAddSubpath, onSetRoot, onRemove, onOpenFolder }: {
+export function FoldersDialog({ workspace, entry, t, busy, canOpen, remote, ownerRemotePath, ownerProfileId, profiles, profilesError, knownWorkspaceIds, initialRemovePath, onClose, onBuildFarm, onAddFolder, onAddRemote, onAddSubpath, onSetRoot, onRemove, onOpenFolder }: {
   workspace: WorkspaceView
   entry: WorkspaceFolderEntry | undefined
   t: GroupsBrowserProps['t']
@@ -54,6 +47,7 @@ export function FoldersDialog({ workspace, entry, t, busy, canOpen, remote, owne
   remote: boolean
   /** Remote root of a cloud owner, so a browsed subdirectory joins as a subfolder. */
   ownerRemotePath: string | null
+  ownerProfileId?: string
   /** SSH connections, `null` while loading or when the remote-ssh plugin is absent. */
   profiles: readonly RemoteProfileSummary[] | null
   profilesError: string | null
@@ -88,7 +82,9 @@ export function FoldersDialog({ workspace, entry, t, busy, canOpen, remote, owne
   const [remotePath, setRemotePath] = useState('')
   const [browsing, setBrowsing] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
-  const profileChoices = profiles ?? []
+  const [addKind, setAddKind] = useState<'subfolder' | 'workspace'>(remote ? 'subfolder' : 'workspace')
+  const asSubfolder = remote && addKind === 'subfolder'
+  const profileChoices = (profiles ?? []).filter(profile => !asSubfolder || profile.id === ownerProfileId)
   const knownIds = new Set(knownWorkspaceIds)
   const selectedProfile = profileChoices.some(profile => profile.id === profileId)
     ? profileId
@@ -99,7 +95,6 @@ export function FoldersDialog({ workspace, entry, t, busy, canOpen, remote, owne
    *  workspace. Keeping them in one field removed a whole extra row from a
    *  ~330px wide dialog. */
   const typed = remotePath.trim()
-  const asSubfolder = remote && typed !== '' && !/[/\\~]/u.test(typed)
   const submitAdd = (): void => {
     if (typed === '' || busy) return
     if (asSubfolder) {
@@ -118,11 +113,11 @@ export function FoldersDialog({ workspace, entry, t, busy, canOpen, remote, owne
     return (
       <RemoteFolderPicker
         profile={currentProfile}
-        startPath={remotePath.trim() === '' ? (ownerRemotePath ?? currentProfile.remoteRoot) : remotePath.trim()}
+        startPath={remotePath.trim() === '' ? ((selectedProfile === ownerProfileId ? ownerRemotePath : null) ?? currentProfile.remoteRoot) : remotePath.trim()}
         t={t}
         busy={busy}
         onPick={(picked) => {
-          const relative = subfolderOf(ownerRemotePath, picked)
+          const relative = asSubfolder && selectedProfile === ownerProfileId ? subfolderOf(ownerRemotePath, picked) : null
           if (relative === '' && ownerRemotePath !== null) {
             // Already this project's base folder: nothing to add, say so.
             setNotice(t('folder.alreadyRoot'))
@@ -139,6 +134,7 @@ export function FoldersDialog({ workspace, entry, t, busy, canOpen, remote, owne
             })
             return
           }
+          if (asSubfolder) setAddKind('workspace')
           setRemotePath(picked)
           setBrowsing(false)
         }}
@@ -360,6 +356,28 @@ export function FoldersDialog({ workspace, entry, t, busy, canOpen, remote, owne
                       profile select, a path field and a labelled button cannot share
                       a row without squeezing one of them. Browsing therefore docks
                       into the path field as an icon instead of its own button. */}
+                  {remote && (
+                    <div className="wgFolderSegmented" role="radiogroup" aria-label={t('folder.addKind')}>
+                      <button
+                        type="button"
+                        role="radio"
+                        aria-checked={addKind === 'subfolder'}
+                        className="wgFolderTab"
+                        onClick={() => { setAddKind('subfolder'); setNotice(null) }}
+                      >
+                        {t('folder.addKindSubfolder')}
+                      </button>
+                      <button
+                        type="button"
+                        role="radio"
+                        aria-checked={addKind === 'workspace'}
+                        className="wgFolderTab"
+                        onClick={() => { setAddKind('workspace'); setNotice(null) }}
+                      >
+                        {t('folder.addKindWorkspace')}
+                      </button>
+                    </div>
+                  )}
                   <div className="wgFolderStack">
                     {profileChoices.length === 0
                       ? <p className="wgFolderNote">{t('folder.noProfiles')}</p>
@@ -383,8 +401,8 @@ export function FoldersDialog({ workspace, entry, t, busy, canOpen, remote, owne
                         type="text"
                         className="wgFolderSubpathInput wgFolderFieldInput"
                         value={remotePath}
-                        placeholder={t(remote ? 'folder.remotePathOrName' : 'folder.remotePathPlaceholder')}
-                        aria-label={t(remote ? 'folder.remotePathOrName' : 'folder.remotePathLabel')}
+                        placeholder={t(asSubfolder ? 'folder.subpathPlaceholder' : 'folder.remotePathPlaceholder')}
+                        aria-label={t(asSubfolder ? 'folder.subpathLabel' : 'folder.remotePathLabel')}
                         disabled={busy}
                         onChange={event => setRemotePath(event.target.value)}
                         onKeyDown={(event) => {
@@ -398,7 +416,7 @@ export function FoldersDialog({ workspace, entry, t, busy, canOpen, remote, owne
                         className="wgFolderFieldAction"
                         title={t('folder.browse')}
                         aria-label={t('folder.browse')}
-                        disabled={busy || currentProfile === undefined}
+                        disabled={busy || currentProfile === undefined || (asSubfolder && selectedProfile !== ownerProfileId)}
                         onClick={() => { setBrowsing(true) }}
                       >
                         <IconFolderOpenOutlineRegular size={15} />
@@ -414,7 +432,7 @@ export function FoldersDialog({ workspace, entry, t, busy, canOpen, remote, owne
                       </Button>
                     </div>
                   </div>
-                  <p className="wgFolderHint">{t(remote ? 'folder.cloudNoteBoth' : 'folder.cloudNote')}</p>
+                  <p className="wgFolderHint">{t(asSubfolder ? 'folder.cloudNoteSubfolder' : 'folder.cloudNote')}</p>
                 </>
               )}
           {profilesError !== null && (

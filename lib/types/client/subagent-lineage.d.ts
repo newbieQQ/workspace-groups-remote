@@ -6,11 +6,11 @@
  * （packages/client/ui-workspace/src/client/subagent-lineage.ts，MIT）。这里
  * 保持同一实现，使运行中的子代理会话数在树行上继续可见。
  */
-import type { SessionId } from '@deepseek-ai/dsh-session/types';
+import type { SessionId, SessionOrigin } from '@deepseek-ai/dsh-session/types';
 interface LineageEntry {
     readonly id: SessionId;
     readonly parentId?: SessionId;
-    readonly origin?: 'subagent';
+    readonly origin?: SessionOrigin;
     readonly running: boolean;
 }
 /** Descendant counts for one possible parent Session. */

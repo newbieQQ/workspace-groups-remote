@@ -2,7 +2,7 @@ import type { WorkspaceView } from '@deepseek-ai/dsh-api-workspace-controller/cl
 import { type WorkspaceFolderEntry } from '../core/folders.ts';
 import type { GroupsBrowserProps } from './contract.ts';
 import { type RemoteProfileSummary } from './folder-directory.ts';
-export declare function FoldersDialog({ workspace, entry, t, busy, canOpen, remote, ownerRemotePath, profiles, profilesError, knownWorkspaceIds, initialRemovePath, onClose, onBuildFarm, onAddFolder, onAddRemote, onAddSubpath, onSetRoot, onRemove, onOpenFolder }: {
+export declare function FoldersDialog({ workspace, entry, t, busy, canOpen, remote, ownerRemotePath, ownerProfileId, profiles, profilesError, knownWorkspaceIds, initialRemovePath, onClose, onBuildFarm, onAddFolder, onAddRemote, onAddSubpath, onSetRoot, onRemove, onOpenFolder }: {
     workspace: WorkspaceView;
     entry: WorkspaceFolderEntry | undefined;
     t: GroupsBrowserProps['t'];
@@ -12,6 +12,7 @@ export declare function FoldersDialog({ workspace, entry, t, busy, canOpen, remo
     remote: boolean;
     /** Remote root of a cloud owner, so a browsed subdirectory joins as a subfolder. */
     ownerRemotePath: string | null;
+    ownerProfileId?: string;
     /** SSH connections, `null` while loading or when the remote-ssh plugin is absent. */
     profiles: readonly RemoteProfileSummary[] | null;
     profilesError: string | null;

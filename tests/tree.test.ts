@@ -12,7 +12,8 @@
 import { describe, expect, it } from 'vitest'
 import type { SessionListState, SessionSummary } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { WorkspaceView } from '@deepseek-ai/dsh-api-workspace-controller/client'
-import { deriveGroups, deriveSearchGroups, deriveTopLevel } from '../src/client/tree.ts'
+import { allSessions, runningSessions } from '../src/client/quick.ts'
+import { currentSessionId, deriveGroups, deriveSearchGroups, deriveTopLevel } from '../src/client/tree.ts'
 import type { GroupsConfig, ManualGroups } from '../src/core/types.ts'
 import type { FoldersDocument } from '../src/core/folders.ts'
 
@@ -55,6 +56,16 @@ function listState(workspaces: WorkspaceView[], current?: string): SessionListSt
 }
 
 const VIEW = { expandedCategories: [], expandedWorkspaces: [] }
+
+it('selects the parent of a side session and omits nested rows from quick switching', () => {
+  const list = listState([workspace('w', '/w', 'W', ['root', 'child', 'side'])])
+  const [root, child, side] = list.ids
+  Object.assign(list.byId[child!], { origin: 'subagent', parentId: root, running: true })
+  Object.assign(list.byId[side!], { origin: 'side', parentId: child, running: true, retainedBy: { mainView: 1 } })
+  expect(currentSessionId(list)).toBe(root)
+  expect(allSessions(list, new Set(), root).map(row => row.id)).toEqual([root])
+  expect(runningSessions(list, new Set())).toEqual([])
+})
 
 describe('deriveGroups with the manual overlay', () => {
   const workspaces = [

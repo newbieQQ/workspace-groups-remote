@@ -13,7 +13,7 @@ import type { WorkspaceId, WorkspaceView } from '@deepseek-ai/dsh-api-workspace-
 // Type-only: the unified UI status snapshot. 0.1.6 把 running / pendingInteraction /
 // 未读完成提示收敛为 ui-session 的 SessionStatusSnapshot；SessionSummary.completed
 // 与 SessionListState.current 同时移除，当前会话改由 `mainView` 保留位推导。
-import type { SessionStatus, SessionStatusSnapshot } from '@deepseek-ai/dsh-client-ui-session/client'
+import type { SessionStatus, SessionStatusSnapshot } from '@deepseek-ai/dsh-client-ui-session-status/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import { indexSubagentDescendants, type SubagentDescendantSummary } from './subagent-lineage.ts'
 import { isDefaultWorkspace } from '../core/default-workspace.ts'
@@ -50,10 +50,17 @@ type SessionStatuses = SessionStatusSnapshot
  * Session retained through the `mainView` reference source (the ui-workspace
  * navigation holds exactly one). Same read the official browser performs.
  * @param list - sessions list snapshot.
- * @returns the retained Session id, or undefined while no Session is selected.
+ * @returns the visible ancestor for a nested view, or the retained session itself.
  */
 export function currentSessionId(list: SessionListState): SessionId | undefined {
-  return Object.values(list.byId).find(session => (session.retainedBy?.mainView ?? 0) > 0)?.id
+  let row = Object.values(list.byId).find(session => (session.retainedBy?.mainView ?? 0) > 0)
+  const visited = new Set<SessionId>()
+  while (row?.parentId && (row.origin === 'side' || row.origin === 'subagent')) {
+    if (visited.has(row.id) || !list.byId[row.parentId]) break
+    visited.add(row.id)
+    row = list.byId[row.parentId]
+  }
+  return row?.id
 }
 
 /** Keep navigation presentation independent from domain-owned interaction objects. */
@@ -179,7 +186,7 @@ export function workspaceLabel(cwd: string | undefined): string {
 
 /** Ordinary sessions are visible; blank only when current; archived/subagent never. */
 function sessionVisible(session: SessionSummary, current: SessionId | undefined, archived: ReadonlySet<SessionId>): boolean {
-  return session.origin !== 'subagent'
+  return session.origin !== 'subagent' && session.origin !== 'side'
     && !archived.has(session.id)
     && (!session.blank || session.id === current)
 }

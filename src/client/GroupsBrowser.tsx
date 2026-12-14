@@ -28,7 +28,7 @@ import {
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { SessionListState, SessionSearchResultItem } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { WorkspaceId, WorkspaceView } from '@deepseek-ai/dsh-api-workspace-controller/client'
-import type { SessionStatusSnapshot } from '@deepseek-ai/dsh-client-ui-session/client'
+import type { SessionStatusSnapshot } from '@deepseek-ai/dsh-client-ui-session-status/client'
 import {
   displayCategoryKeys,
   isCategoryPinned,
@@ -57,7 +57,7 @@ import { GROUP_EMOJI_ICONS, GROUP_ICON_LABELS } from './group-icon-labels.ts'
 import { SCIENCE_ICON_IDS, SCIENCE_ICON_SECTIONS } from './group-icons-science.tsx'
 import { EMPTY_FOLDERS_DOCUMENT, addFolder, addMember, effectiveFolders, entryFor, isEmptyEntry, isUnderBase, memberByWorkspaceId, memberOf, findRemoteMember, removeFolder, rootOf, samePath, setRoot, type FolderMember, type FoldersDocument, type WorkspaceFolderEntry } from '../core/folders.ts'
 import { FoldersConflictError, loadFolders, saveFolders } from './folders-persist.ts'
-import { createRemoteFolder, createWorkspaceDirectory, deleteRemoteWorkspaceRecord, listRemoteProfiles, remoteFolderWorkspace, type RemoteFolderWorkspace, type RemoteProfileSummary } from './folder-directory.ts'
+import { createRemoteFolder, createWorkspaceDirectory, deleteRemoteWorkspaceRecord, listRemoteDirectory, listRemoteProfiles, remoteFolderWorkspace, type RemoteFolderWorkspace, type RemoteProfileSummary } from './folder-directory.ts'
 import { fetchOpenInApps, folderAppId, openPathInApp } from './open-folder.ts'
 import { FoldersDialog } from './FoldersDialog.tsx'
 import { buildFarm } from './folders-farm.ts'
@@ -928,6 +928,7 @@ export function GroupsBrowser({
 
   // The dialog browses the cloud folder's own remote root so a picked subdirectory
   // becomes a folder of THIS project instead of a second mirror of the same tree.
+  const [ownerProfileId, setOwnerProfileId] = useState('')
   const [foldersOwnerRemote, setFoldersOwnerRemote] = useState<string | null>(null)
   const foldersOwnerRequest = useRef('')
 
@@ -937,13 +938,16 @@ export function GroupsBrowser({
     setFolderRemovalPath(null)
     foldersOwnerRequest.current = workspaceId
     setFoldersTarget(workspaceId as WorkspaceId)
+    setOwnerProfileId('')
     setFoldersOwnerRemote(null)
     const workspace = workspaces.find(row => (row.workspaceId as string) === workspaceId)
     if (workspace === undefined || !isRemoteWorkspace(workspace) || foldersRemoteBase === null) return
     void remoteFolderWorkspace(workspace.path, foldersRemoteBase).then(
-      (record) => {
-        if (foldersOwnerRequest.current !== workspaceId) return
-        setFoldersOwnerRemote(record === null ? null : record.remotePath)
+      async (record) => {
+        if (!record || foldersOwnerRequest.current !== workspaceId) return
+        setOwnerProfileId(record.profileId)
+        const listing = await listRemoteDirectory(record.profileId, record.remotePath).catch(() => null)
+        if (foldersOwnerRequest.current === workspaceId) setFoldersOwnerRemote(listing?.resolved || record.remotePath)
       },
       () => { if (foldersOwnerRequest.current === workspaceId) setFoldersOwnerRemote(null) },
     )
@@ -1769,7 +1773,7 @@ export function GroupsBrowser({
    * One category section with every tree callback bound. Extracted so the docked
    * bucket is literally the same row/children component as a tree category —   * drag, menu, rename, appearance, folder management all behave identically.
    */
-  const categorySectionNode = (category: CategoryNode): JSX.Element => (
+  const categorySectionNode = (category: CategoryNode): React.JSX.Element => (
     <CategorySection
       key={category.key}
       category={category}
@@ -2302,6 +2306,7 @@ export function GroupsBrowser({
             onBuildFarm={() => { void buildFarmFor(foldersTarget) }}
             remote={isRemoteWorkspace(workspace)}
             ownerRemotePath={foldersOwnerRemote}
+            ownerProfileId={ownerProfileId}
             profiles={remoteProfiles}
             profilesError={remoteProfilesError}
             knownWorkspaceIds={workspaces.map(w => w.workspaceId as string)}

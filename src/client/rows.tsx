@@ -230,7 +230,7 @@ function resolveCategoryIcon(icon: string | undefined): ReactNode | null {
  * category row's icon slot and the appearance picker grid, so both show exactly
  * the same artwork. `fallback` renders when the value is empty or unknown.
  */
-export function CategoryGlyph({ icon, fallback = null }: { icon: string | undefined; fallback?: ReactNode }): JSX.Element {
+export function CategoryGlyph({ icon, fallback = null }: { icon: string | undefined; fallback?: ReactNode }): React.JSX.Element {
   return <>{resolveCategoryIcon(icon) ?? fallback}</>
 }
 
@@ -647,7 +647,7 @@ export function RowGroup({ expanded, className, animate = true, children }: {
   /** Disable the animation for huge subtrees or during drag folding. */
   animate?: boolean
   children: ReactNode
-}): JSX.Element | null {
+}): React.JSX.Element | null {
   const [phase, setPhase] = useState<RowGroupPhase>(expanded ? 'open' : 'closed')
   const previousExpanded = useRef(expanded)
   // Adjust state while rendering (React's documented prop-change pattern) so a

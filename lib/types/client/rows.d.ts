@@ -44,7 +44,7 @@ export interface RowDropProps {
 export declare function CategoryGlyph({ icon, fallback }: {
     icon: string | undefined;
     fallback?: ReactNode;
-}): JSX.Element;
+}): React.JSX.Element;
 /**
  * One category folder row: toggle, rename/delete menu (every group — rule
  * groups via overlay renames/hides), draggable source for group reorder and
@@ -144,7 +144,7 @@ export declare function RowGroup({ expanded, className, animate, children }: {
     /** Disable the animation for huge subtrees or during drag folding. */
     animate?: boolean;
     children: ReactNode;
-}): JSX.Element | null;
+}): React.JSX.Element | null;
 /** One session leaf row. */
 export declare function SessionRow({ node, currentId, now, t, onOpen, onRename, onFork, onArchive, nested }: {
     node: SessionNode;
