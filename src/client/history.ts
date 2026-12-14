@@ -1,15 +1,11 @@
 import type { SessionNode } from './tree.ts'
 
-export const historyKey = 'workspace-groups-remote.historyDays'
-export function historyDays(value: string | null): number {
-  const n = Number(value)
-  return Number.isInteger(n) && n >= 1 && n <= 36500 ? n : 7
-}
+const HISTORY_WINDOW_MS = 7 * 86400000
 
-export function recentSessions(rows: readonly SessionNode[], current: string | undefined, now: number, days: number) {
+export function recentSessions(rows: readonly SessionNode[], current: string | undefined, now: number) {
   if (rows.length <= 5) return rows
   // Sidebar order may be manual. Pick by activity, then preserve display order.
-  const cutoff = now - days * 86400000
+  const cutoff = now - HISTORY_WINDOW_MS
   const recent = rows.filter(row => row.updatedAt >= cutoff)
   const visible = new Set(recent)
   if (recent.length < 5) {

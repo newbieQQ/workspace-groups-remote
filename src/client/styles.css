@@ -1953,20 +1953,8 @@
   height:1px;
   margin:4px 6px;
 }
-.wgDays, .wgHistoryForm button {
-  border:0; border-radius:5px; cursor:pointer; background:transparent;
-  color:var(--dsw-fg-2, inherit); font:inherit; font-size:12px;
-}
-.wgDays { padding:2px 5px; white-space:nowrap; background:color-mix(in srgb,currentColor 6%,transparent); }
 /* @native-session-overflow */
 .wgRoot .wgSessionOverflow {
   box-sizing:border-box;
   padding-left:calc(var(--wg-session-inset) + var(--wg-status-width) + var(--wg-session-gap));
 }
-.wgDays:hover, .wgHistoryForm button:hover { background:color-mix(in srgb,currentColor 9%,transparent); }
-.wgHistoryForm { display:flex; align-items:center; flex-wrap:wrap; gap:4px; padding:2px 10px 7px; font-size:12px; }
-.wgHistoryForm input { width:56px; font:inherit; background:transparent; color:inherit; border:1px solid color-mix(in srgb,currentColor 25%,transparent); border-radius:4px; padding:3px; }
-.wgHistoryForm button { padding:4px 6px; color:var(--dsw-accent,inherit); }
-
-.wgSectionHeader:has(.wgDays) .wgSectionLabel { flex-shrink:1; }
-.wgDays { flex-shrink:0; }

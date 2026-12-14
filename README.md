@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://git.qyhhh.top/DeepsSeekHarness/workspace-groups-remote"><img alt="version" src="https://img.shields.io/badge/version-1.3.8-2f6feb"></a>
+  <a href="https://git.qyhhh.top/DeepsSeekHarness/workspace-groups-remote"><img alt="version" src="https://img.shields.io/badge/version-1.3.9-2f6feb"></a>
   <img alt="license" src="https://img.shields.io/badge/license-MIT-3fb950">
   <img alt="platform" src="https://img.shields.io/badge/platform-DeepSeek%20Harness-5b6bff">
   <img alt="node" src="https://img.shields.io/badge/node-%E2%89%A5%2020-339933">

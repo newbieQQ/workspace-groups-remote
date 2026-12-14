@@ -1,9 +1,7 @@
-import { createContext, useContext, useState, type ReactElement } from 'react'
+import { useState, type ReactElement } from 'react'
 import type { GroupsBrowserProps } from './contract.ts'
 import type { SessionNode } from './tree.ts'
 import { recentSessions } from './history.ts'
-
-export const HistoryDays = createContext(7)
 
 export function HistoryRows({ rows, current, now, t, children }: {
   rows: readonly SessionNode[]
@@ -12,17 +10,15 @@ export function HistoryRows({ rows, current, now, t, children }: {
   t: GroupsBrowserProps['t']
   children: (row: SessionNode) => ReactElement
 }) {
-  const days = useContext(HistoryDays)
-  const [expandedDays, setExpandedDays] = useState<number | null>(null)
-  const recent = recentSessions(rows, current, now, days)
+  const [expanded, setExpanded] = useState(false)
+  const recent = recentSessions(rows, current, now)
   const hidden = rows.length - recent.length
-  const expanded = expandedDays === days
   const label = expanded ? t('history.less') : t('history.more').replace('{n}', String(hidden))
   return <>
     {(expanded ? rows : recent).map(children)}
     {hidden > 0 && (
       <button type="button" className="wgSessionOverflow" aria-expanded={expanded}
-        onClick={() => setExpandedDays(expanded ? null : days)}>
+        onClick={() => setExpanded(value => !value)}>
         {label}
       </button>
     )}

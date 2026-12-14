@@ -10,9 +10,6 @@ export type WorkspaceGroupsKey =
   | 'section.workspaces'
   | 'history.more'
   | 'history.less'
-  | 'history.days'
-  | 'history.unit'
-  | 'history.save'
   | 'section.sessions'
   | 'search'
   | 'search.placeholder'
@@ -220,9 +217,6 @@ export const zh: WorkspaceGroupsDict = {
   'section.workspaces': '工作区',
   'history.more': '展开其余 {n} 个会话',
   'history.less': '收起',
-  'history.days': '显示最近天数',
-  'history.unit': '天',
-  'history.save': '保存',
   'section.sessions': '会话',
   'search': '搜索',
   'search.placeholder': '搜索会话…',
@@ -429,9 +423,6 @@ export const en: WorkspaceGroupsDict = {
   'section.workspaces': 'Workspaces',
   'history.more': 'Show {n} more sessions',
   'history.less': 'Show less',
-  'history.days': 'Days to show',
-  'history.unit': 'd',
-  'history.save': 'Save',
   'section.sessions': 'Sessions',
   'search': 'Search',
   'search.placeholder': 'Search sessions…',
