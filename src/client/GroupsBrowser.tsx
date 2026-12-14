@@ -13,6 +13,8 @@
  * through `PUT /workspace-groups/manual`; the sidecar YAML is never rewritten
  * (rule-group rename/delete ride the overlay `renamed`/`hidden` maps).
  */
+import { HistoryDays, HistoryRows } from './HistoryRows.tsx'
+import { historyDays, historyKey } from './history.ts'
 import { useEffect, useMemo, useRef, useState, type DragEvent, type ReactElement } from 'react'
 import {
   Button,
@@ -500,6 +502,10 @@ export function GroupsBrowser({
   }, [current, list, statuses, openTab])
 
   const [query, setQuery] = useState('')
+  const [days, setDays] = useState(() => {
+    try { return historyDays(localStorage.getItem(historyKey)) } catch { return 7 }
+  })
+  const [editDays, setEditDays] = useState(false)
   const [searchExpanded, setSearchExpanded] = useState(false)
   const normalizedQuery = sanitizeSearchQuery(query).trim()
   const [remoteSearch, setRemoteSearch] = useState<RemoteSearchState>({
@@ -1841,6 +1847,7 @@ export function GroupsBrowser({
   )
 
   return (
+    <HistoryDays.Provider value={days}>
     <div className={`wgRoot${wide ? '' : ' wgRail'}`}>
       {/* The tab strip portals itself into the conversation column's head seat,
           so its position here is irrelevant to where it appears; rendering it
@@ -1858,6 +1865,12 @@ export function GroupsBrowser({
       />
       <div className="wgSectionHeader">
         {wide && <span className="wgSectionLabel">{t('section.workspaces')}</span>}
+        {wide && !searchExpanded && (
+          <button type="button" className="wgDays" title={t('history.days')} aria-expanded={editDays}
+            aria-label={t('history.days') + ' ' + days} onClick={() => setEditDays(!editDays)}>
+            {days}{t('history.unit')}
+          </button>
+        )}
         {wide && (
           <div className={`wgSearch${searchExpanded ? ' wgSearchExpanded' : ''}`} ref={searchRoot}>
             <button
@@ -1927,7 +1940,18 @@ export function GroupsBrowser({
           </button>
         </Tooltip>
       </div>
-
+      {wide && editDays && (
+        <form className="wgHistoryForm" onSubmit={e => {
+          e.preventDefault()
+          const value = historyDays(String(new FormData(e.currentTarget).get('days')))
+          setDays(value)
+          try { localStorage.setItem(historyKey, String(value)) } catch { /* session only */ }
+          setEditDays(false)
+        }} onKeyDown={e => { if (e.key === 'Escape') setEditDays(false) }}>
+          <label>{t('history.days')} <input name="days" type="number" min={1} max={36500} required defaultValue={days} autoFocus /></label>
+          <button type="submit">{t('history.save')}</button>
+        </form>
+      )}
       {!wide && (
         <div className="wgSectionHeader">
           <Tooltip label={t('search')}>
@@ -2441,6 +2465,7 @@ export function GroupsBrowser({
         />
       )}
     </div>
+    </HistoryDays.Provider>
   )
 }
 
@@ -2487,19 +2512,21 @@ function WorkspaceSubtree({ workspace, current, now, t, animate, onOpen, onSessi
         className="wgTreeChildren"
         animate={animate && workspace.sessions.length <= ANIMATION_ROW_CAP}
       >
-        {workspace.sessions.map((session) => (
-          <SessionRow
-            key={session.id}
-            node={session}
-            currentId={current}
-            now={now}
-            t={t}
-            onOpen={onOpen}
-            onRename={onSessionRename}
-            onFork={onFork}
-            onArchive={onSessionArchive}
-          />
-        ))}
+        <HistoryRows rows={workspace.sessions} current={current} now={now} t={t}>
+          {(session) => (
+            <SessionRow
+              key={session.id}
+              node={session}
+              currentId={current}
+              now={now}
+              t={t}
+              onOpen={onOpen}
+              onRename={onSessionRename}
+              onFork={onFork}
+              onArchive={onSessionArchive}
+            />
+          )}
+        </HistoryRows>
       </RowGroup>
     )
   }
@@ -2530,20 +2557,22 @@ function WorkspaceSubtree({ workspace, current, now, t, animate, onOpen, onSessi
               className="wgTreeChildren"
               animate={animate && folder.sessions.length <= ANIMATION_ROW_CAP}
             >
-              {folder.sessions.map((session) => (
-                <SessionRow
-                  key={session.id}
-                  node={session}
-                  nested
-                  currentId={current}
-                  now={now}
-                  t={t}
-                  onOpen={onOpen}
-                  onRename={onSessionRename}
-                  onFork={onFork}
-                  onArchive={onSessionArchive}
-                />
-              ))}
+              <HistoryRows rows={folder.sessions} current={current} now={now} t={t}>
+                {(session) => (
+                  <SessionRow
+                    key={session.id}
+                    node={session}
+                    nested
+                    currentId={current}
+                    now={now}
+                    t={t}
+                    onOpen={onOpen}
+                    onRename={onSessionRename}
+                    onFork={onFork}
+                    onArchive={onSessionArchive}
+                  />
+                )}
+              </HistoryRows>
             </RowGroup>
           </div>
         )
