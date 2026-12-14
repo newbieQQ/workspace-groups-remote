@@ -35,8 +35,12 @@ export const GROUP_COLORS: readonly GroupColor[] = [
   'blue', 'indigo', 'purple', 'pink', 'gray',
 ]
 
-/** Curated icon ids (rendered from @deepseek-ai/dsh-client-ui-primitives). */
-export const GROUP_ICON_IDS = [
+/**
+ * The original 50 Host presets (rendered from
+ * `@deepseek-ai/dsh-client-ui-primitives`). Their order is frozen: saved
+ * configs address icons by id, never by position.
+ */
+export const HOST_ICON_IDS = [
   'folder', 'workspace', 'code', 'plugin', 'skill', 'data',
   'database', 'api', 'plan', 'goal', 'light', 'globe',
   'archive', 'branch', 'users', 'clock', 'shield', 'checklist',
@@ -46,8 +50,50 @@ export const GROUP_ICON_IDS = [
   'send', 'attachment', 'download', 'play', 'design', 'moon',
   'monitor', 'gauge', 'queue', 'notes', 'inspect', 'help',
   'info', 'alarm', 'compare', 'done', 'pin', 'microphone',
-  // Materials & Lab family (appended: the first 50 ids keep their order because
-  // saved configs address icons by id, never by position).
+] as const
+
+/** Union of the frozen Host preset ids. */
+export type HostIconId = (typeof HOST_ICON_IDS)[number]
+
+/**
+ * More Host outline glyphs the picker offers alongside the presets. They
+ * already ship with the installed primitives package, so each id is the Host
+ * glyph name without its `-outline` suffix.
+ */
+export const HOST_EXTRA_ICON_IDS = [
+  'terminal', 'keyboard', 'layers', 'save', 'copy', 'refresh',
+  'files-diff', 'archive-check', 'unarchive', 'agents', 'apps-add', 'project-add',
+  'flat-list', 'quote', 'screenshot', 'window', 'panel-left', 'wifi',
+  'remote-connection', 'hub', 'speaker', 'like', 'eye', 'mail-read',
+  'upload', 'enhance', 'sliders-two', 'plugin-pinwheel', 'warning-triangle', 'trash',
+  'right-up', 'compact', 'cursor', 'drag-handle', 'fullscreen', 'check',
+  'pause', 'wrap-lines',
+] as const
+
+/** Union of the extra Host glyph ids. */
+export type HostExtraIconId = (typeof HOST_EXTRA_ICON_IDS)[number]
+
+/**
+ * Self-drawn linear icons for everyday categories (drawn in the client, in
+ * the same 16x16 / 1.3 stroke language as the Host glyphs).
+ */
+export const LINE_ICON_IDS = [
+  'palette', 'book', 'home', 'heart', 'star', 'camera',
+  'chart', 'music', 'gamepad', 'map-pin', 'calendar', 'bell',
+  'rocket', 'bulb', 'leaf', 'lock', 'cloud', 'health',
+  'graduation', 'briefcase', 'wallet', 'tag', 'pen', 'cup',
+] as const
+
+/** Union of the self-drawn linear icon ids. */
+export type LineIconId = (typeof LINE_ICON_IDS)[number]
+
+/**
+ * Every preset icon id, ordered by family: frozen Host presets, research,
+ * extra Host glyphs, self-drawn linear. The picker sections follow this order.
+ */
+export const GROUP_ICON_IDS = [
+  ...HOST_ICON_IDS,
+  // Materials & Lab family
   // Lab operations
   'test-tube', 'flask', 'pipette', 'dropper', 'stirrer', 'hotplate', 'centrifuge', 'balance',
   // Material structures
@@ -56,6 +102,8 @@ export const GROUP_ICON_IDS = [
   'microscope', 'xrd', 'spectrum', 'tensile', 'electrode', 'iv-curve',
   // Functional devices
   'illumination', 'temperature', 'humidity', 'actuator', 'flex-sensor', 'battery',
+  ...HOST_EXTRA_ICON_IDS,
+  ...LINE_ICON_IDS,
 ] as const
 
 /** Derived from the shared registry so host validation and UI cannot drift. */

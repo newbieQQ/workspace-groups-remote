@@ -41,6 +41,43 @@ import {
   IconPinOutlineMedium,
   IconMicrophoneOutlineMedium,
   IconApiOutlineMedium,
+  IconTerminalOutlineMedium,
+  IconKeyboardOutlineMedium,
+  IconLayersOutlineMedium,
+  IconSaveOutlineMedium,
+  IconCopyOutlineMedium,
+  IconRefreshOutlineMedium,
+  IconFilesDiffOutlineMedium,
+  IconArchiveCheckOutlineMedium,
+  IconUnarchiveOutlineMedium,
+  IconAgentsOutlineMedium,
+  IconAppsAddOutlineMedium,
+  IconFlatListOutlineMedium,
+  IconQuoteOutlineMedium,
+  IconScreenshotOutlineMedium,
+  IconWindowOutlineMedium,
+  IconPanelLeftOutlineMedium,
+  IconWifiOutlineMedium,
+  IconRemoteConnectionOutlineMedium,
+  IconHubOutlineMedium,
+  IconSpeakerOutlineMedium,
+  IconLikeOutlineMedium,
+  IconEyeOutlineMedium,
+  IconMailReadOutlineMedium,
+  IconUploadOutlineMedium,
+  IconEnhanceOutlineMedium,
+  IconSlidersTwoOutlineMedium,
+  IconPluginPinwheelOutlineMedium,
+  IconWarningTriangleOutlineMedium,
+  IconTrashOutlineMedium,
+  IconRightUpOutlineMedium,
+  IconCompactOutlineMedium,
+  IconCursorOutlineMedium,
+  IconDragHandleOutlineMedium,
+  IconFullscreenOutlineMedium,
+  IconCheckOutlineMedium,
+  IconPauseOutlineMedium,
+  IconWrapLinesOutlineMedium,
   IconArchiveOutlineRegular,
   IconArchiveOutlineMedium,
   IconBranchOutlineMedium,
@@ -82,7 +119,8 @@ import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
 import type { WorkspaceGroupsKey } from './locales.ts'
 import { SessionFlower } from './FlowerBranch.tsx'
 import { scienceIconNodes, type ScienceIconId } from './group-icons-science.tsx'
-import type { GroupIconId } from '../core/types.ts'
+import { lineIconNodes } from './group-icons-line.tsx'
+import type { GroupIconId, LineIconId } from '../core/types.ts'
 import type { CategoryNode, FolderNode, SessionNode, WorkspaceGroupNode } from './tree.ts'
 
 type T = TranslateNS<'workspaceGroups'>
@@ -201,7 +239,46 @@ const HOST_CATEGORY_ICONS = {
   done: <IconCheckCircleOutlineMedium />,
   pin: <IconPinOutlineMedium />,
   microphone: <IconMicrophoneOutlineMedium />,
-} satisfies Record<Exclude<GroupIconId, ScienceIconId>, ReactNode>
+  // Extra Host outline glyphs (same Medium stroke as the presets above)
+  terminal: <IconTerminalOutlineMedium />,
+  keyboard: <IconKeyboardOutlineMedium />,
+  layers: <IconLayersOutlineMedium />,
+  save: <IconSaveOutlineMedium />,
+  copy: <IconCopyOutlineMedium />,
+  refresh: <IconRefreshOutlineMedium />,
+  'files-diff': <IconFilesDiffOutlineMedium />,
+  'archive-check': <IconArchiveCheckOutlineMedium />,
+  unarchive: <IconUnarchiveOutlineMedium />,
+  agents: <IconAgentsOutlineMedium />,
+  'apps-add': <IconAppsAddOutlineMedium />,
+  'project-add': <IconProjectAddOutlineMedium />,
+  'flat-list': <IconFlatListOutlineMedium />,
+  quote: <IconQuoteOutlineMedium />,
+  screenshot: <IconScreenshotOutlineMedium />,
+  window: <IconWindowOutlineMedium />,
+  'panel-left': <IconPanelLeftOutlineMedium />,
+  wifi: <IconWifiOutlineMedium />,
+  'remote-connection': <IconRemoteConnectionOutlineMedium />,
+  hub: <IconHubOutlineMedium />,
+  speaker: <IconSpeakerOutlineMedium />,
+  like: <IconLikeOutlineMedium />,
+  eye: <IconEyeOutlineMedium />,
+  'mail-read': <IconMailReadOutlineMedium />,
+  upload: <IconUploadOutlineMedium />,
+  enhance: <IconEnhanceOutlineMedium />,
+  'sliders-two': <IconSlidersTwoOutlineMedium />,
+  'plugin-pinwheel': <IconPluginPinwheelOutlineMedium />,
+  'warning-triangle': <IconWarningTriangleOutlineMedium />,
+  trash: <IconTrashOutlineMedium />,
+  'right-up': <IconRightUpOutlineMedium />,
+  compact: <IconCompactOutlineMedium />,
+  cursor: <IconCursorOutlineMedium />,
+  'drag-handle': <IconDragHandleOutlineMedium />,
+  fullscreen: <IconFullscreenOutlineMedium />,
+  check: <IconCheckOutlineMedium />,
+  pause: <IconPauseOutlineMedium />,
+  'wrap-lines': <IconWrapLinesOutlineMedium />,
+} satisfies Record<Exclude<GroupIconId, ScienceIconId | LineIconId>, ReactNode>
 
 /**
  * Registered icon id → rendered artwork. The research family is merged in from
@@ -211,6 +288,7 @@ const HOST_CATEGORY_ICONS = {
 const CATEGORY_ICONS: Record<string, ReactNode> = {
   ...HOST_CATEGORY_ICONS,
   ...scienceIconNodes(),
+  ...lineIconNodes(),
 }
 
 /**

@@ -31,6 +31,29 @@ export const GROUP_ICON_LABELS: Record<GroupIconId, string> = {
   illumination: '光照 / Illumination', temperature: '温度 / Temperature', humidity: '湿度 / Humidity',
   actuator: '弯曲驱动器 / Bending actuator', 'flex-sensor': '柔性传感器 / Flexible sensor',
   battery: '电池 / Battery',
+  // Extra Host outline glyphs
+  terminal: '终端 / Terminal', keyboard: '键盘 / Keyboard', layers: '分层 / Layers',
+  save: '保存 / Save', copy: '复制 / Copy', refresh: '刷新 / Refresh',
+  'files-diff': '差异 / Diff', 'archive-check': '归档完成 / Archived', unarchive: '取消归档 / Unarchive',
+  agents: '智能体群 / Agents', 'apps-add': '应用 / Apps', 'project-add': '新建项目 / New project',
+  'flat-list': '列表 / List', quote: '引用 / Quote', screenshot: '截图 / Screenshot',
+  window: '窗口 / Window', 'panel-left': '侧栏 / Sidebar', wifi: '网络 / Network',
+  'remote-connection': '远程连接 / Remote connection', hub: '中心 / Hub', speaker: '声音 / Sound',
+  like: '喜欢 / Like', eye: '预览 / Preview', 'mail-read': '邮件 / Mail',
+  upload: '上传 / Upload', enhance: '增强 / Enhance', 'sliders-two': '调节 / Adjust',
+  'plugin-pinwheel': '风车 / Pinwheel', 'warning-triangle': '警告 / Warning', trash: '回收站 / Trash',
+  'right-up': '外链 / External link', compact: '紧凑 / Compact', cursor: '光标 / Cursor',
+  'drag-handle': '拖动 / Drag handle', fullscreen: '全屏 / Fullscreen', check: '勾选 / Check',
+  pause: '暂停 / Pause', 'wrap-lines': '换行 / Wrap lines',
+  // Self-drawn linear icons
+  palette: '画板 / Palette', book: '学习 / Study', home: '生活 / Home',
+  heart: '收藏 / Favorites', star: '星标 / Star', camera: '影像 / Camera',
+  chart: '图表 / Chart', music: '音乐 / Music', gamepad: '游戏 / Games',
+  'map-pin': '地点 / Location', calendar: '日程 / Calendar', bell: '提醒 / Reminder',
+  rocket: '启动 / Launch', bulb: '灵感 / Idea', leaf: '成长 / Growth',
+  lock: '隐私 / Privacy', cloud: '云端 / Cloud', health: '健康 / Health',
+  graduation: '学位 / Degree', briefcase: '工作 / Work', wallet: '理财 / Finance',
+  tag: '标签 / Tag', pen: '写作 / Writing', cup: '日常 / Daily',
 }
 
 /** All presets satisfy the existing host's 1–4 Unicode-code-point custom-glyph rule. */

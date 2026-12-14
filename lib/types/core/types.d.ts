@@ -25,8 +25,34 @@ export interface GroupCategory {
 export type GroupColor = 'red' | 'orange' | 'amber' | 'green' | 'teal' | 'blue' | 'indigo' | 'purple' | 'pink' | 'gray';
 /** Whitelist shared by the host write-validation and the client picker. */
 export declare const GROUP_COLORS: readonly GroupColor[];
-/** Curated icon ids (rendered from @deepseek-ai/dsh-client-ui-primitives). */
-export declare const GROUP_ICON_IDS: readonly ["folder", "workspace", "code", "plugin", "skill", "data", "database", "api", "plan", "goal", "light", "globe", "archive", "branch", "users", "clock", "shield", "checklist", "sparkle", "tree", "chat", "search", "settings", "document", "edit", "think", "agent", "browse", "context", "link", "share", "user", "send", "attachment", "download", "play", "design", "moon", "monitor", "gauge", "queue", "notes", "inspect", "help", "info", "alarm", "compare", "done", "pin", "microphone", "test-tube", "flask", "pipette", "dropper", "stirrer", "hotplate", "centrifuge", "balance", "atom", "molecule", "lattice", "layered", "framework", "thin-film", "fiber", "hydrogel", "microscope", "xrd", "spectrum", "tensile", "electrode", "iv-curve", "illumination", "temperature", "humidity", "actuator", "flex-sensor", "battery"];
+/**
+ * The original 50 Host presets (rendered from
+ * `@deepseek-ai/dsh-client-ui-primitives`). Their order is frozen: saved
+ * configs address icons by id, never by position.
+ */
+export declare const HOST_ICON_IDS: readonly ["folder", "workspace", "code", "plugin", "skill", "data", "database", "api", "plan", "goal", "light", "globe", "archive", "branch", "users", "clock", "shield", "checklist", "sparkle", "tree", "chat", "search", "settings", "document", "edit", "think", "agent", "browse", "context", "link", "share", "user", "send", "attachment", "download", "play", "design", "moon", "monitor", "gauge", "queue", "notes", "inspect", "help", "info", "alarm", "compare", "done", "pin", "microphone"];
+/** Union of the frozen Host preset ids. */
+export type HostIconId = (typeof HOST_ICON_IDS)[number];
+/**
+ * More Host outline glyphs the picker offers alongside the presets. They
+ * already ship with the installed primitives package, so each id is the Host
+ * glyph name without its `-outline` suffix.
+ */
+export declare const HOST_EXTRA_ICON_IDS: readonly ["terminal", "keyboard", "layers", "save", "copy", "refresh", "files-diff", "archive-check", "unarchive", "agents", "apps-add", "project-add", "flat-list", "quote", "screenshot", "window", "panel-left", "wifi", "remote-connection", "hub", "speaker", "like", "eye", "mail-read", "upload", "enhance", "sliders-two", "plugin-pinwheel", "warning-triangle", "trash", "right-up", "compact", "cursor", "drag-handle", "fullscreen", "check", "pause", "wrap-lines"];
+/** Union of the extra Host glyph ids. */
+export type HostExtraIconId = (typeof HOST_EXTRA_ICON_IDS)[number];
+/**
+ * Self-drawn linear icons for everyday categories (drawn in the client, in
+ * the same 16x16 / 1.3 stroke language as the Host glyphs).
+ */
+export declare const LINE_ICON_IDS: readonly ["palette", "book", "home", "heart", "star", "camera", "chart", "music", "gamepad", "map-pin", "calendar", "bell", "rocket", "bulb", "leaf", "lock", "cloud", "health", "graduation", "briefcase", "wallet", "tag", "pen", "cup"];
+/** Union of the self-drawn linear icon ids. */
+export type LineIconId = (typeof LINE_ICON_IDS)[number];
+/**
+ * Every preset icon id, ordered by family: frozen Host presets, research,
+ * extra Host glyphs, self-drawn linear. The picker sections follow this order.
+ */
+export declare const GROUP_ICON_IDS: readonly ["folder", "workspace", "code", "plugin", "skill", "data", "database", "api", "plan", "goal", "light", "globe", "archive", "branch", "users", "clock", "shield", "checklist", "sparkle", "tree", "chat", "search", "settings", "document", "edit", "think", "agent", "browse", "context", "link", "share", "user", "send", "attachment", "download", "play", "design", "moon", "monitor", "gauge", "queue", "notes", "inspect", "help", "info", "alarm", "compare", "done", "pin", "microphone", "test-tube", "flask", "pipette", "dropper", "stirrer", "hotplate", "centrifuge", "balance", "atom", "molecule", "lattice", "layered", "framework", "thin-film", "fiber", "hydrogel", "microscope", "xrd", "spectrum", "tensile", "electrode", "iv-curve", "illumination", "temperature", "humidity", "actuator", "flex-sensor", "battery", "terminal", "keyboard", "layers", "save", "copy", "refresh", "files-diff", "archive-check", "unarchive", "agents", "apps-add", "project-add", "flat-list", "quote", "screenshot", "window", "panel-left", "wifi", "remote-connection", "hub", "speaker", "like", "eye", "mail-read", "upload", "enhance", "sliders-two", "plugin-pinwheel", "warning-triangle", "trash", "right-up", "compact", "cursor", "drag-handle", "fullscreen", "check", "pause", "wrap-lines", "palette", "book", "home", "heart", "star", "camera", "chart", "music", "gamepad", "map-pin", "calendar", "bell", "rocket", "bulb", "leaf", "lock", "cloud", "health", "graduation", "briefcase", "wallet", "tag", "pen", "cup"];
 /** Derived from the shared registry so host validation and UI cannot drift. */
 export type GroupIconId = (typeof GROUP_ICON_IDS)[number];
 /**

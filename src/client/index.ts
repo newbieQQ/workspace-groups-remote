@@ -31,7 +31,8 @@ import remoteSshFactory from './remote-ssh-factory.generated.mjs'
 import { SETTINGS_NS, registerSettingsLocale } from './rssh-settings/i18n.ts'
 import { createSettingsSection } from './rssh-settings/index.tsx'
 import { SETTINGS_CSS } from './rssh-settings/styles.ts'
-import type { RemoteSshClientCompose } from './rssh-settings/contract.ts'
+import type { RemoteSshApi, RemoteSshClientCompose, SettingsTranslate } from './rssh-settings/contract.ts'
+import { clearSettingsSection, publishSettingsSection } from './settings-bridge.ts'
 
 /** Services required before mounting (union of both client halves). */
 export const inject = ['slots', 'sessions', 'workspaces', 'uiWorkspace', 'locale']
@@ -44,6 +45,27 @@ const remoteSshCompose: RemoteSshClientCompose = {
 
 /** Instantiate the vendored remote-ssh client plugin exactly once. */
 const remoteSshClient = remoteSshFactory(id => require(id), remoteSshCompose)
+
+/**
+ * Same JSON-RPC wrapper the vendored client uses for its Host half, owned by
+ * this entry so the config page can build the settings section before the
+ * host has declared `settings.section`.
+ */
+const settingsApi = (async (method: string, args?: unknown) => {
+  try {
+    const response = await fetch('/remote-ssh/api/' + method, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-requested-with': 'XMLHttpRequest' },
+      body: JSON.stringify(args || {}),
+    })
+    const payload: unknown = await response.json()
+    const body = payload && typeof payload === 'object' ? payload as { ok?: unknown; value?: unknown; error?: { message?: unknown } } : undefined
+    if (body && body.ok) return body.value
+    return { ok: false, error: (body && typeof body.error?.message === 'string' ? body.error.message : undefined) || ('HTTP ' + response.status) }
+  } catch (error) {
+    return { ok: false, error: String(error instanceof Error ? error.message : error) }
+  }
+}) as RemoteSshApi
 
 /** Plugin body: apply both client halves on this bundle's fiber. */
 export function apply(ctx: Context): void {
@@ -68,5 +90,24 @@ export function apply(ctx: Context): void {
   }, 'workspace-groups-remote: remote-ssh settings styles')
 
   groupsClient.apply(ctx)
+
+  // The config page's settings tab renders the same section component inside
+  // the groups modal. `slots.inject('settings.section', …)` only runs once the
+  // host declares that slot (the built-in settings page mounting), so publish
+  // an instance built around this entry's own wrapper right away; the
+  // factory's own instance takes over when its slot registration runs.
+  ctx.effect(() => {
+    // The bound translate is typed to this namespace's keys; the settings
+    // component contract takes any string key.
+    publishSettingsSection(createSettingsSection({ api: settingsApi }), ctx.locale.bind(SETTINGS_NS) as SettingsTranslate)
+    return clearSettingsSection
+  }, 'workspace-groups-remote: published settings section')
+
+  remoteSshCompose.createSettingsSection = (deps) => {
+    const component = createSettingsSection({ api: deps.api })
+    publishSettingsSection(component, ctx.locale.bind(SETTINGS_NS) as SettingsTranslate)
+    return component
+  }
+
   remoteSshClient.apply(ctx)
 }

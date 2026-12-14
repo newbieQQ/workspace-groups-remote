@@ -209,6 +209,54 @@ export type WorkspaceGroupsKey =
   | 'tabs.closeOthers'
   | 'tabs.closeRight'
   | 'tabs.dragHint'
+  | 'config.open'
+  | 'config.title'
+  | 'config.tab.category'
+  | 'config.tab.workspace'
+  | 'config.tab.settings'
+  | 'config.cat.name'
+  | 'config.cat.namePlaceholder'
+  | 'config.cat.color'
+  | 'config.cat.icon'
+  | 'config.cat.iconChoose'
+  | 'config.cat.iconDefault'
+  | 'config.cat.preview'
+  | 'config.cat.create'
+  | 'config.cat.creating'
+  | 'config.cat.existing'
+  | 'config.cat.empty'
+  | 'config.cat.count'
+  | 'config.cat.appearance'
+  | 'config.cat.rename'
+  | 'config.cat.delete'
+  | 'config.cat.pin'
+  | 'config.cat.unpin'
+  | 'config.ws.name'
+  | 'config.ws.namePlaceholder'
+  | 'config.ws.nameDuplicate'
+  | 'config.ws.git'
+  | 'config.ws.gitPlaceholder'
+  | 'config.ws.gitHint'
+  | 'config.ws.gitInvalid'
+  | 'config.ws.category'
+  | 'config.ws.categoryNone'
+  | 'config.ws.folder'
+  | 'config.ws.folderChoose'
+  | 'config.ws.folderChange'
+  | 'config.ws.folderEmpty'
+  | 'config.ws.pathDuplicate'
+  | 'config.ws.create'
+  | 'config.ws.creating'
+  | 'config.settings.unavailable'
+  | 'iconPicker.title'
+  | 'iconPicker.search'
+  | 'iconPicker.searchPlaceholder'
+  | 'iconPicker.noMatch'
+  | 'iconPicker.preview'
+  | 'iconPicker.section.host'
+  | 'iconPicker.section.hostExtra'
+  | 'iconPicker.section.line'
+  | 'iconPicker.section.emoji'
 
 export type WorkspaceGroupsDict = LocaleDictOf<'workspaceGroups'>
 
@@ -416,6 +464,54 @@ export const zh: WorkspaceGroupsDict = {
   'tabs.closeOthers': '关闭其他标签',
   'tabs.closeRight': '关闭右侧标签',
   'tabs.dragHint': '拖动可排序',
+  'config.open': '工作区配置',
+  'config.title': '工作区配置',
+  'config.tab.category': '添加分类',
+  'config.tab.workspace': '添加工作区',
+  'config.tab.settings': '配置页',
+  'config.cat.name': '名称',
+  'config.cat.namePlaceholder': '分类名称',
+  'config.cat.color': '颜色',
+  'config.cat.icon': '图标',
+  'config.cat.iconChoose': '选择图标',
+  'config.cat.iconDefault': '默认图标',
+  'config.cat.preview': '预览',
+  'config.cat.create': '创建分类',
+  'config.cat.creating': '创建中…',
+  'config.cat.existing': '本机已有分类',
+  'config.cat.empty': '还没有分类',
+  'config.cat.count': '{n} 个工作区',
+  'config.cat.appearance': '外观',
+  'config.cat.rename': '重命名',
+  'config.cat.delete': '删除',
+  'config.cat.pin': '置顶',
+  'config.cat.unpin': '取消置顶',
+  'config.ws.name': '工作区名称',
+  'config.ws.namePlaceholder': '给工作区取名',
+  'config.ws.nameDuplicate': '已存在同名工作区',
+  'config.ws.git': '或从 Git 仓库克隆',
+  'config.ws.gitPlaceholder': 'https://、ssh:// 或 git@host:owner/repo.git',
+  'config.ws.gitHint': '填仓库地址，名称自动取仓库名；不会自动克隆，请先选好文件夹',
+  'config.ws.gitInvalid': '不是有效的 Git 地址：需要 https://、ssh:// 或 git@host:owner/repo.git',
+  'config.ws.category': '归入分类',
+  'config.ws.categoryNone': '不归类',
+  'config.ws.folder': '工作区文件夹',
+  'config.ws.folderChoose': '选择文件夹',
+  'config.ws.folderChange': '重新选择',
+  'config.ws.folderEmpty': '尚未选择文件夹',
+  'config.ws.pathDuplicate': '该文件夹已经是工作区',
+  'config.ws.create': '添加工作区',
+  'config.ws.creating': '添加中…',
+  'config.settings.unavailable': '配置页暂不可用',
+  'iconPicker.title': '选择图标',
+  'iconPicker.search': '搜索图标',
+  'iconPicker.searchPlaceholder': '搜索图标…',
+  'iconPicker.noMatch': '没有匹配的图标',
+  'iconPicker.preview': '已选',
+  'iconPicker.section.host': '本机已有 · 宿主图标',
+  'iconPicker.section.hostExtra': '扩充 · 宿主图标库',
+  'iconPicker.section.line': '扩充 · 新画线性图标',
+  'iconPicker.section.emoji': '本机已有 · Emoji',
 }
 
 /** English dictionary. */
@@ -622,4 +718,52 @@ export const en: WorkspaceGroupsDict = {
   'tabs.closeOthers': 'Close other tabs',
   'tabs.closeRight': 'Close tabs to the right',
   'tabs.dragHint': 'Drag to reorder',
+  'config.open': 'Workspace settings',
+  'config.title': 'Workspace settings',
+  'config.tab.category': 'Add category',
+  'config.tab.workspace': 'Add workspace',
+  'config.tab.settings': 'Settings',
+  'config.cat.name': 'Name',
+  'config.cat.namePlaceholder': 'Category name',
+  'config.cat.color': 'Color',
+  'config.cat.icon': 'Icon',
+  'config.cat.iconChoose': 'Choose icon',
+  'config.cat.iconDefault': 'Default icon',
+  'config.cat.preview': 'Preview',
+  'config.cat.create': 'Create category',
+  'config.cat.creating': 'Creating…',
+  'config.cat.existing': 'Categories on this machine',
+  'config.cat.empty': 'No categories yet',
+  'config.cat.count': '{n} workspaces',
+  'config.cat.appearance': 'Appearance',
+  'config.cat.rename': 'Rename',
+  'config.cat.delete': 'Delete',
+  'config.cat.pin': 'Pin',
+  'config.cat.unpin': 'Unpin',
+  'config.ws.name': 'Workspace name',
+  'config.ws.namePlaceholder': 'Name this workspace',
+  'config.ws.nameDuplicate': 'A workspace with this name already exists',
+  'config.ws.git': 'Or clone from a Git repository',
+  'config.ws.gitPlaceholder': 'https://, ssh:// or git@host:owner/repo.git',
+  'config.ws.gitHint': 'Paste a repository URL to derive the name; nothing is cloned automatically, pick the folder first',
+  'config.ws.gitInvalid': 'Not a valid Git URL: expected https://, ssh:// or git@host:owner/repo.git',
+  'config.ws.category': 'Category',
+  'config.ws.categoryNone': 'No category',
+  'config.ws.folder': 'Workspace folder',
+  'config.ws.folderChoose': 'Choose folder',
+  'config.ws.folderChange': 'Choose another',
+  'config.ws.folderEmpty': 'No folder chosen yet',
+  'config.ws.pathDuplicate': 'This folder is already a workspace',
+  'config.ws.create': 'Add workspace',
+  'config.ws.creating': 'Adding…',
+  'config.settings.unavailable': 'Settings are unavailable',
+  'iconPicker.title': 'Choose icon',
+  'iconPicker.search': 'Search icons',
+  'iconPicker.searchPlaceholder': 'Search icons…',
+  'iconPicker.noMatch': 'No matching icons',
+  'iconPicker.preview': 'Selected',
+  'iconPicker.section.host': 'Installed · Host icons',
+  'iconPicker.section.hostExtra': 'Added · Host icon library',
+  'iconPicker.section.line': 'Added · New linear icons',
+  'iconPicker.section.emoji': 'Installed · Emoji',
 }

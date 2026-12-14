@@ -280,7 +280,8 @@ export const SCIENCE_ICON_SECTION_OF: Record<ScienceIconId, (typeof SCIENCE_ICON
   actuator: 'devices', 'flex-sensor': 'devices', battery: 'devices',
 }
 
-function Primitive({ primitive }: { primitive: SciencePrimitive }): ReactElement {
+/** One primitive → its SVG element. Shared with the self-drawn linear set. */
+export function Primitive({ primitive }: { primitive: SciencePrimitive }): ReactElement {
   switch (primitive.kind) {
     case 'line':
       return <line x1={primitive.x1} y1={primitive.y1} x2={primitive.x2} y2={primitive.y2} />

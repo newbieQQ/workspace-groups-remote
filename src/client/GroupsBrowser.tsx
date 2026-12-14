@@ -18,9 +18,8 @@ import { useEffect, useMemo, useRef, useState, type DragEvent, type ReactElement
 import {
   Button,
   IconCloseFillMedium,
-  IconFolderOpenOutlineRegular,
-  IconProjectAddOutlineRegular,
   IconSearchOutlineRegular,
+  IconSettingsOutlineMedium,
   IconWarningOutlineRegular,
   Modal,
   Toast,
@@ -61,6 +60,7 @@ import { FoldersConflictError, loadFolders, saveFolders } from './folders-persis
 import { createRemoteFolder, createWorkspaceDirectory, deleteRemoteWorkspaceRecord, listRemoteDirectory, listRemoteProfiles, remoteFolderWorkspace, type RemoteFolderWorkspace, type RemoteProfileSummary } from './folder-directory.ts'
 import { fetchOpenInApps, folderAppId, openPathInApp } from './open-folder.ts'
 import { FoldersDialog } from './FoldersDialog.tsx'
+import { ConfigPage, type ConfigView } from './ConfigPage.tsx'
 import { buildFarm } from './folders-farm.ts'
 import { QuickPanel } from './QuickPanel.tsx'
 import { SessionTabs } from './SessionTabs.tsx'
@@ -326,6 +326,9 @@ export function GroupsBrowser({
   // Ctrl+R toggles the quick switch panel. Capture phase + preventDefault:
   // beats the browser's page-reload default and any shell-level handler.
   const [quickOpen, setQuickOpen] = useState(false)
+  // Settings-style entry: the single config page (categories / workspaces / settings).
+  const [configOpen, setConfigOpen] = useState(false)
+  const [configView, setConfigView] = useState<ConfigView>('category')
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent): void => {
       if (e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey && (e.key === 'r' || e.key === 'R')) {
@@ -1577,6 +1580,73 @@ export function GroupsBrowser({
     await updateCategoryAppearance(key, { pinned: !isCategoryPinned(manual, key) })
   }
 
+  /** Config page: create a group with its colour / icon in the same write. */
+  const createCategory = async (input: { name: string; color?: GroupColor | undefined; icon?: string | undefined }): Promise<void> => {
+    if (manualSaving) return
+    const name = input.name.trim()
+    if (name === '' || name === UNCATEGORIZED_LABEL || takenNames.has(name)) return
+    const appearance: CategoryAppearance = { ...(manual.appearance[name] ?? {}) }
+    if (input.color !== undefined) appearance.color = input.color
+    if (input.icon !== undefined && input.icon !== '') appearance.icon = input.icon
+    const next: NormalizedManual = {
+      ...manual,
+      categories: [...manual.categories, name],
+      appearance: { ...manual.appearance, [name]: appearance },
+    }
+    setManualSaving(true)
+    try {
+      await persistManual(next)
+      setManualError(null)
+    } finally {
+      setManualSaving(false)
+    }
+  }
+
+  /** Config page: name the new workspace, then file it under a group when one was chosen. */
+  const createNamedWorkspace = async (input: { name: string; path: string; categoryKey?: string | undefined }): Promise<void> => {
+    const name = input.name.trim()
+    if (name === '' || input.path === '') return
+    const workspace = await createWorkspace({ path: input.path })
+    if ((workspace.title ?? '').trim() !== name) await renameWorkspace(workspace.workspaceId, name)
+    const categoryKey = input.categoryKey
+    if (categoryKey !== undefined) {
+      // Use the returned ID: the workspace observable may not have caught up yet.
+      const latest = currentGrouping.current
+      if (latest.manualSaving || !latest.groups.some(group => group.key === categoryKey)) {
+        throw new Error('The group changed while adding the workspace. Please retry from the target group.')
+      }
+      const workspaceId = workspace.workspaceId as string
+      const workspaceOrder = Object.fromEntries(Object.entries(latest.manual.workspaceOrder)
+        .map(([key, ids]) => [key, ids.filter(id => id !== workspaceId)]))
+      workspaceOrder[categoryKey] = [...(workspaceOrder[categoryKey] ?? []), workspaceId]
+      const next = { ...latest.manual, assignments: { ...latest.manual.assignments, [workspaceId]: categoryKey }, workspaceOrder }
+      setManualSaving(true)
+      try {
+        await persistManual(next)
+        actions.setCategoryExpanded(categoryKey, true)
+      } finally {
+        setManualSaving(false)
+      }
+    }
+    startSession(workspace.workspaceId)
+  }
+
+  /** Config page: the folder picker, refusing a folder that is already a workspace. */
+  const pickConfigDirectory = async (): Promise<string | null> => {
+    const path = await pickWorkspaceDirectory()
+    if (path === null) return null
+    if (workspaces.some(workspace => samePath(workspace.path, path))) throw new Error(t('config.ws.pathDuplicate'))
+    return path
+  }
+
+  const configCategories = useMemo(() => treeGroups.map(group => ({
+    key: group.key,
+    label: group.label,
+    appearance: group.appearance,
+    workspaceCount: group.workspaces.length,
+  })), [treeGroups])
+  const workspaceNames = useMemo(() => workspaces.map(workspace => workspace.title ?? ''), [workspaces])
+
   /** Appearance currently shown in the dialog (empty while it is closed). */
   const appearanceCurrent: CategoryAppearance = appearanceTarget === null
     ? {}
@@ -1902,29 +1972,14 @@ export function GroupsBrowser({
             )}
           </div>
         )}
-        <Tooltip label={t('group.create')} side="bottom" delayMs={500}>
+        <Tooltip label={t('config.open')} side="bottom" delayMs={500}>
           <button
             type="button"
             className="wgIconButton"
-            aria-label={t('group.create')}
-            onClick={() => {
-              setGroupDraft('')
-              setGroupError(null)
-              setGroupDialog({ mode: 'create' })
-            }}
+            aria-label={t('config.open')}
+            onClick={() => { setConfigView('category'); setConfigOpen(true) }}
           >
-            <IconFolderOpenOutlineRegular size={wide ? 16 : 18} />
-          </button>
-        </Tooltip>
-        <Tooltip label={t('workspace.add')} side="bottom" delayMs={500}>
-          <button
-            type="button"
-            className="wgIconButton"
-            aria-label={t('workspace.add')}
-            disabled={adding}
-            onClick={() => { void addWorkspace() }}
-          >
-            <IconProjectAddOutlineRegular size={wide ? 16 : 18} />
+            <IconSettingsOutlineMedium size={wide ? 16 : 18} />
           </button>
         </Tooltip>
       </div>
@@ -2386,6 +2441,37 @@ export function GroupsBrowser({
         />
         {sessionRenameError !== null && <div className="wgAddError" role="alert">{sessionRenameError}</div>}
       </Modal>
+
+      {/* Settings-style entry: the single config page (groups / workspaces / settings). */}
+      <ConfigPage
+        open={configOpen}
+        view={configView}
+        onViewChange={setConfigView}
+        onClose={() => { setConfigOpen(false) }}
+        t={t}
+        categories={configCategories}
+        takenNames={takenNames}
+        workspaceNames={workspaceNames}
+        busy={manualSaving || adding}
+        onCreateCategory={createCategory}
+        onCreateWorkspace={createNamedWorkspace}
+        onPickDirectory={pickConfigDirectory}
+        onEditAppearance={(key) => {
+          setAppearanceDraft(manual.appearance[key] ?? {})
+          setAppearanceError(null)
+          setAppearanceTarget(key)
+        }}
+        onRenameCategory={(key) => {
+          setGroupDraft(key)
+          setGroupError(null)
+          setGroupDialog({ mode: 'rename', from: key })
+        }}
+        onDeleteCategory={(key) => {
+          setGroupDeleteTarget(key)
+          setGroupDeleteError(null)
+        }}
+        onTogglePinned={(key) => { void toggleCategoryPinned(key) }}
+      />
 
       {/* Add workspace error dialog */}
       {directoryFlowOpen && DirectoryFlow && (

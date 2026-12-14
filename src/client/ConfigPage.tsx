@@ -1,0 +1,403 @@
+/**
+ * Workspace configuration page: ONE host Modal with three views the user
+ * switches between — add category, add workspace, settings. The views stay
+ * mounted (toggled with `hidden`) so a half-typed form survives a switch.
+ *
+ * The page owns no data: every write goes through the callbacks GroupsBrowser
+ * hands in (overlay persistence, workspace creation, the existing group
+ * dialogs), and the settings view renders the remote-ssh settings section the
+ * merged client entry published through `settings-bridge`.
+ */
+import { useState } from 'react'
+import { Button, IconFolderCloseMedium, Modal } from '@deepseek-ai/dsh-client-ui-primitives'
+import {
+  GROUP_COLORS,
+  UNCATEGORIZED_LABEL,
+  type CategoryAppearance,
+  type GroupColor,
+} from '../core/types.ts'
+import type { GroupsBrowserProps } from './contract.ts'
+import { IconPicker, iconLabel } from './IconPicker.tsx'
+import type { WorkspaceGroupsKey } from './locales.ts'
+import { CategoryGlyph } from './rows.tsx'
+import { readSettingsSection } from './settings-bridge.ts'
+
+type Translate = GroupsBrowserProps['t']
+
+/** The three views, in tab order. */
+export type ConfigView = 'category' | 'workspace' | 'settings'
+
+const VIEWS: readonly ConfigView[] = ['category', 'workspace', 'settings']
+
+const VIEW_LABEL_KEYS: Record<ConfigView, WorkspaceGroupsKey> = {
+  category: 'config.tab.category',
+  workspace: 'config.tab.workspace',
+  settings: 'config.tab.settings',
+}
+
+/** Palette id → dictionary key (same labels as the appearance dialog). */
+const COLOR_LABEL_KEYS: Record<GroupColor, WorkspaceGroupsKey> = {
+  red: 'color.red',
+  orange: 'color.orange',
+  amber: 'color.amber',
+  green: 'color.green',
+  teal: 'color.teal',
+  blue: 'color.blue',
+  indigo: 'color.indigo',
+  purple: 'color.purple',
+  pink: 'color.pink',
+  gray: 'color.gray',
+}
+
+/** https://, ssh:// or scp-style Git remote that carries an owner/repo path. */
+const GIT_SHAPE = /^(?:https?:\/\/|ssh:\/\/|git@)[^\s]+\/[^\s]+$/i
+/** A value that can only be a Git remote, never a workspace name. */
+const looksLikeGit = (value: string): boolean => /^(?:https?:\/\/|ssh:\/\/|git@)/i.test(value) || /\.git\/?$/i.test(value)
+/** Last path segment of a Git remote, without the `.git` suffix. */
+const repoName = (value: string): string => value.replace(/\.git\/?$/i, '').replace(/\/+$/, '').split(/[/:]/).pop() ?? ''
+
+const errorText = (reason: unknown): string => reason instanceof Error ? reason.message : String(reason)
+
+/** One row of the "categories on this machine" list. */
+export interface ConfigCategoryItem {
+  /** Category key (display name) the callbacks address. */
+  key: string
+  /** Display label. */
+  label: string
+  /** Stored presentation (colour / icon / pin). */
+  appearance?: CategoryAppearance | undefined
+  /** Workspaces currently classified in the category. */
+  workspaceCount: number
+}
+
+export interface ConfigPageProps {
+  /** Whether the page is showing. */
+  open: boolean
+  /** Active view. */
+  view: ConfigView
+  /** Switch the active view (tab click). */
+  onViewChange: (view: ConfigView) => void
+  /** Close the page. */
+  onClose: () => void
+  /** Dictionary accessor (workspaceGroups namespace). */
+  t: Translate
+  /** Existing categories (the uncategorized bucket excluded). */
+  categories: readonly ConfigCategoryItem[]
+  /** Names a new category may not take. */
+  takenNames: ReadonlySet<string>
+  /** Titles of the registered workspaces (duplicate-name check). */
+  workspaceNames: readonly string[]
+  /** An overlay write is in flight. */
+  busy: boolean
+  /** Create a category with its first appearance; rejects with a readable reason. */
+  onCreateCategory: (input: { name: string; color?: GroupColor | undefined; icon?: string | undefined }) => Promise<void>
+  /** Create a workspace with the given title in `path`; rejects with a readable reason. */
+  onCreateWorkspace: (input: { name: string; path: string; categoryKey?: string | undefined }) => Promise<void>
+  /** Ask for a workspace folder (local or cloud); resolves `null` when cancelled. */
+  onPickDirectory: () => Promise<string | null>
+  /** Open the existing appearance dialog for a category. */
+  onEditAppearance: (key: string) => void
+  /** Open the existing rename dialog for a category. */
+  onRenameCategory: (key: string) => void
+  /** Open the existing delete dialog for a category. */
+  onDeleteCategory: (key: string) => void
+  /** Pin / unpin a category. */
+  onTogglePinned: (key: string) => void
+}
+
+export function ConfigPage(props: ConfigPageProps) {
+  const { open, view, onViewChange, onClose, t, categories, takenNames, workspaceNames, busy } = props
+
+  // ---- add category ---------------------------------------------------------
+  const [name, setName] = useState('')
+  const [color, setColor] = useState<GroupColor | undefined>(undefined)
+  const [icon, setIcon] = useState('')
+  const [catError, setCatError] = useState<string | null>(null)
+  const [catBusy, setCatBusy] = useState(false)
+  const [pickerOpen, setPickerOpen] = useState(false)
+
+  // ---- add workspace --------------------------------------------------------
+  const [wsName, setWsName] = useState('')
+  const [wsGit, setWsGit] = useState('')
+  const [wsCategory, setWsCategory] = useState('')
+  const [wsPath, setWsPath] = useState('')
+  const [wsError, setWsError] = useState<string | null>(null)
+  const [wsBusy, setWsBusy] = useState(false)
+
+  const nameTrimmed = name.trim()
+  const nameIssue = nameTrimmed === ''
+    ? null
+    : nameTrimmed === UNCATEGORIZED_LABEL
+      ? t('group.nameReserved')
+      : takenNames.has(nameTrimmed) ? t('group.nameDuplicate') : null
+  const catBlocked = busy || catBusy || nameTrimmed === '' || nameIssue !== null
+
+  const wsNameTrimmed = wsName.trim()
+  const wsGitTrimmed = wsGit.trim()
+  const wsNameIssue = wsNameTrimmed === ''
+    ? null
+    : workspaceNames.some(existing => existing === wsNameTrimmed) ? t('config.ws.nameDuplicate') : null
+  const wsGitIssue = wsGitTrimmed !== '' && !GIT_SHAPE.test(wsGitTrimmed) ? t('config.ws.gitInvalid') : null
+  const wsBlocked = busy || wsBusy || wsNameTrimmed === '' || wsNameIssue !== null || wsGitIssue !== null || wsPath === ''
+
+  const submitCategory = async (): Promise<void> => {
+    if (catBlocked) return
+    setCatBusy(true)
+    setCatError(null)
+    try {
+      await props.onCreateCategory({ name: nameTrimmed, color, icon: icon === '' ? undefined : icon })
+      setName('')
+      setColor(undefined)
+      setIcon('')
+    } catch (reason) {
+      setCatError(errorText(reason))
+    } finally {
+      setCatBusy(false)
+    }
+  }
+
+  const submitWorkspace = async (): Promise<void> => {
+    if (wsBlocked) return
+    setWsBusy(true)
+    setWsError(null)
+    try {
+      await props.onCreateWorkspace({
+        name: wsNameTrimmed,
+        path: wsPath,
+        categoryKey: wsCategory === '' ? undefined : wsCategory,
+      })
+      setWsName('')
+      setWsGit('')
+      setWsCategory('')
+      setWsPath('')
+      // The new session starts behind this dialog: get out of its way.
+      props.onClose()
+    } catch (reason) {
+      setWsError(errorText(reason))
+    } finally {
+      setWsBusy(false)
+    }
+  }
+
+  const pickFolder = async (): Promise<void> => {
+    setWsError(null)
+    try {
+      const path = await props.onPickDirectory()
+      if (path !== null) setWsPath(path)
+    } catch (reason) {
+      setWsError(errorText(reason))
+    }
+  }
+
+  /** A pasted Git remote is never a workspace name: it belongs to the Git field. */
+  const onNameChange = (value: string): void => {
+    if (looksLikeGit(value)) {
+      setWsGit(value)
+      setWsName(repoName(value))
+      return
+    }
+    setWsName(value)
+  }
+
+  /** Filling the Git field names the workspace after the repository while the name is free. */
+  const onGitChange = (value: string): void => {
+    const previousAuto = repoName(wsGit)
+    setWsGit(value)
+    const next = repoName(value)
+    if (next !== '' && (wsNameTrimmed === '' || wsName === previousAuto)) setWsName(next)
+  }
+
+  const settings = readSettingsSection()
+  const SettingsSection = settings?.component
+
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      closeLabel={t('close')}
+      title={t('config.title')}
+      className="wgConfigDialog"
+      contentClassName="wgConfigContent"
+    >
+      <div className="wgConfigBody">
+        <div className="wgConfigTabs" role="tablist" aria-label={t('config.title')}>
+          {VIEWS.map(entry => (
+            <button
+              key={entry}
+              type="button"
+              role="tab"
+              aria-pressed={view === entry}
+              className={`wgConfigTab${view === entry ? ' wgConfigTabActive' : ''}`}
+              onClick={() => { onViewChange(entry) }}
+            >
+              {t(VIEW_LABEL_KEYS[entry])}
+            </button>
+          ))}
+        </div>
+
+        {/* ---------------- add category ---------------- */}
+        <div className="wgConfigView" hidden={view !== 'category'}>
+          <div className="wgConfigField">
+            <div className="wgConfigLabel">{t('config.cat.name')}</div>
+            <input
+              className="wgRenameInput"
+              value={name}
+              aria-label={t('config.cat.name')}
+              placeholder={t('config.cat.namePlaceholder')}
+              onChange={(e) => { setName(e.target.value); setCatError(null) }}
+              onKeyDown={(e) => { if (e.key === 'Enter') void submitCategory() }}
+            />
+            {nameIssue !== null && <div className="wgAddError" role="alert">{nameIssue}</div>}
+          </div>
+          <div className="wgConfigField">
+            <div className="wgConfigLabel">{t('config.cat.icon')}</div>
+            <button type="button" className="wgConfigPick" onClick={() => { setPickerOpen(true) }}>
+              <span className="wgCategoryIcon" data-wg-color={color}>
+                <CategoryGlyph icon={icon === '' ? undefined : icon} fallback={<IconFolderCloseMedium />} />
+              </span>
+              <span className="wgConfigPickLabel">{iconLabel(icon, t)}</span>
+              <span className="wgConfigPickAction">{t('config.cat.iconChoose')}</span>
+            </button>
+          </div>
+          <div className="wgConfigField">
+            <div className="wgConfigLabel">{t('config.cat.color')}</div>
+            <div className="wgSwatchRow" role="group" aria-label={t('config.cat.color')}>
+              <button
+                type="button"
+                className={`wgSwatch wgSwatchDefault${color === undefined ? ' wgSwatchActive' : ''}`}
+                aria-pressed={color === undefined}
+                aria-label={t('group.colorDefault')}
+                title={t('group.colorDefault')}
+                onClick={() => { setColor(undefined) }}
+              />
+              {GROUP_COLORS.map(entry => (
+                <button
+                  key={entry}
+                  type="button"
+                  className={`wgSwatch${color === entry ? ' wgSwatchActive' : ''}`}
+                  data-wg-color={entry}
+                  aria-pressed={color === entry}
+                  aria-label={t(COLOR_LABEL_KEYS[entry])}
+                  title={t(COLOR_LABEL_KEYS[entry])}
+                  onClick={() => { setColor(entry) }}
+                />
+              ))}
+            </div>
+          </div>
+          <div className="wgConfigFoot">
+            <span className="wgConfigPreview" data-wg-color={color} aria-label={t('config.cat.preview')}>
+              <span className="wgCategoryIcon">
+                <CategoryGlyph icon={icon === '' ? undefined : icon} fallback={<IconFolderCloseMedium />} />
+              </span>
+              <span className="wgCategoryLabel">{nameTrimmed}</span>
+            </span>
+            <span className="wgConfigSpacer" />
+            <Button variant="primary" disabled={catBlocked} onClick={() => { void submitCategory() }}>
+              {catBusy ? t('config.cat.creating') : t('config.cat.create')}
+            </Button>
+          </div>
+          {catError !== null && <div className="wgAddError" role="alert">{catError}</div>}
+
+          <div className="wgConfigList">
+            <div className="wgConfigLabel">{t('config.cat.existing')}</div>
+            {categories.length === 0 && <div className="wgEmpty">{t('config.cat.empty')}</div>}
+            {categories.map(item => (
+              <div key={item.key} className="wgConfigRow">
+                <span className="wgCategoryIcon" data-wg-color={item.appearance?.color}>
+                  <CategoryGlyph icon={item.appearance?.icon} fallback={<IconFolderCloseMedium />} />
+                </span>
+                <span className="wgCategoryLabel">{item.label}</span>
+                <span className="wgConfigMeta">{t('config.cat.count').replace('{n}', String(item.workspaceCount))}</span>
+                <span className="wgConfigActions">
+                  <button type="button" className="wgSmallAction" disabled={busy} onClick={() => { props.onEditAppearance(item.key) }}>
+                    {t('config.cat.appearance')}
+                  </button>
+                  <button type="button" className="wgSmallAction" disabled={busy} onClick={() => { props.onRenameCategory(item.key) }}>
+                    {t('config.cat.rename')}
+                  </button>
+                  <button type="button" className="wgSmallAction" disabled={busy} onClick={() => { props.onTogglePinned(item.key) }}>
+                    {item.appearance?.pinned === true ? t('config.cat.unpin') : t('config.cat.pin')}
+                  </button>
+                  <button type="button" className="wgSmallAction" disabled={busy} onClick={() => { props.onDeleteCategory(item.key) }}>
+                    {t('config.cat.delete')}
+                  </button>
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* ---------------- add workspace ---------------- */}
+        <div className="wgConfigView" hidden={view !== 'workspace'}>
+          <div className="wgConfigField">
+            <div className="wgConfigLabel">{t('config.ws.name')}</div>
+            <input
+              className="wgRenameInput"
+              value={wsName}
+              aria-label={t('config.ws.name')}
+              placeholder={t('config.ws.namePlaceholder')}
+              onChange={(e) => { onNameChange(e.target.value); setWsError(null) }}
+              onKeyDown={(e) => { if (e.key === 'Enter') void submitWorkspace() }}
+            />
+            {wsNameIssue !== null && <div className="wgAddError" role="alert">{wsNameIssue}</div>}
+          </div>
+          <div className="wgConfigField">
+            <div className="wgConfigLabel">{t('config.ws.git')}</div>
+            <input
+              className="wgRenameInput wgConfigMono"
+              value={wsGit}
+              aria-label={t('config.ws.git')}
+              placeholder={t('config.ws.gitPlaceholder')}
+              onChange={(e) => { onGitChange(e.target.value) }}
+              onKeyDown={(e) => { if (e.key === 'Enter') void submitWorkspace() }}
+            />
+            {wsGitIssue !== null && <div className="wgAddError" role="alert">{wsGitIssue}</div>}
+            <div className="wgConfigHint">{t('config.ws.gitHint')}</div>
+          </div>
+          <div className="wgConfigField">
+            <div className="wgConfigLabel">{t('config.ws.category')}</div>
+            <select
+              className="wgRenameInput wgConfigSelect"
+              value={wsCategory}
+              aria-label={t('config.ws.category')}
+              onChange={(e) => { setWsCategory(e.target.value) }}
+            >
+              <option value="">{t('config.ws.categoryNone')}</option>
+              {categories.map(item => <option key={item.key} value={item.key}>{item.label}</option>)}
+            </select>
+          </div>
+          <div className="wgConfigField">
+            <div className="wgConfigLabel">{t('config.ws.folder')}</div>
+            <div className="wgConfigPathRow">
+              <span className="wgConfigPath" title={wsPath}>{wsPath === '' ? t('config.ws.folderEmpty') : wsPath}</span>
+              <Button variant="outline" disabled={busy || wsBusy} onClick={() => { void pickFolder() }}>
+                {wsPath === '' ? t('config.ws.folderChoose') : t('config.ws.folderChange')}
+              </Button>
+            </div>
+          </div>
+          <div className="wgConfigFoot">
+            <span className="wgConfigSpacer" />
+            <Button variant="primary" disabled={wsBlocked} onClick={() => { void submitWorkspace() }}>
+              {wsBusy ? t('config.ws.creating') : t('config.ws.create')}
+            </Button>
+          </div>
+          {wsError !== null && <div className="wgAddError" role="alert">{wsError}</div>}
+        </div>
+
+        {/* ---------------- settings ---------------- */}
+        <div className="wgConfigView" hidden={view !== 'settings'}>
+          {SettingsSection === undefined
+            ? <div className="wgEmpty">{t('config.settings.unavailable')}</div>
+            : <SettingsSection {...(settings?.t === undefined ? {} : { t: settings.t })} />}
+        </div>
+      </div>
+      <IconPicker
+        open={pickerOpen}
+        value={icon}
+        onClose={() => { setPickerOpen(false) }}
+        onConfirm={(next) => { setIcon(next); setPickerOpen(false) }}
+        t={t}
+      />
+    </Modal>
+  )
+}

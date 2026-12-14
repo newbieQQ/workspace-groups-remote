@@ -1958,3 +1958,239 @@
   box-sizing:border-box;
   padding-left:calc(var(--wg-session-inset) + var(--wg-status-width) + var(--wg-session-gap));
 }
+
+/* @config-page */
+.wgConfigDialog {
+  width:min(720px,100%);
+  max-height:100%;
+}
+
+.wgConfigContent {
+  min-height:0;
+  overflow-x:hidden;
+  overflow-y:auto;
+}
+
+.wgConfigBody {
+  display:flex;
+  flex-direction:column;
+  gap:14px;
+}
+
+.wgConfigTabs {
+  position:sticky;
+  top:0;
+  z-index:1;
+  align-self:flex-start;
+  display:inline-flex;
+  gap:4px;
+  padding:4px;
+  border-radius:8px;
+  background:var(--dsw-alias-bg-module-platform,var(--dsw-bg-2,#7f7f7f14));
+}
+
+.wgConfigTab {
+  height:30px;
+  padding:0 14px;
+  border:0;
+  border-radius:6px;
+  background:transparent;
+  color:var(--dsw-fg-2,inherit);
+  font:inherit;
+  font-size:13px;
+  cursor:pointer;
+}
+
+.wgConfigTab:hover {
+  background:var(--dsw-alias-interactive-bg-hover,var(--dsw-bg-hover,#7f7f7f1f));
+  color:var(--dsw-fg-1,inherit);
+}
+
+.wgConfigTabActive {
+  background:var(--dsw-alias-bg-layer-3,var(--dsw-bg-1,#fff));
+  color:var(--dsw-fg-1,inherit);
+  box-shadow:inset 0 0 0 .5px var(--dsw-alias-border-l3,#7f7f7f40);
+}
+
+.wgConfigView {
+  display:flex;
+  flex-direction:column;
+  gap:12px;
+}
+
+.wgConfigView[hidden] {
+  display:none;
+}
+
+.wgConfigField {
+  display:flex;
+  flex-direction:column;
+  gap:6px;
+}
+
+.wgConfigLabel {
+  color:var(--dsw-fg-3,#7f7f7fcc);
+  font-size:11px;
+  font-weight:600;
+}
+
+.wgConfigHint {
+  color:var(--dsw-fg-3,#7f7f7fcc);
+  font-size:11px;
+  line-height:16px;
+}
+
+.wgConfigFoot {
+  display:flex;
+  align-items:center;
+  gap:8px;
+}
+
+.wgConfigSpacer {
+  flex:1;
+}
+
+.wgConfigPreview {
+  display:inline-flex;
+  align-items:center;
+  gap:8px;
+  min-height:28px;
+}
+
+.wgConfigPreview[data-wg-color] .wgCategoryIcon,
+.wgCategoryIcon[data-wg-color] {
+  color:var(--wg-group-tint);
+}
+
+.wgConfigPick {
+  display:flex;
+  align-items:center;
+  gap:8px;
+  height:36px;
+  padding:0 12px;
+  border:0;
+  border-radius:6px;
+  background:var(--dsw-bg-hover,#7f7f7f1f);
+  color:var(--dsw-fg-1,inherit);
+  font:inherit;
+  font-size:13px;
+  text-align:left;
+  cursor:pointer;
+}
+
+.wgConfigPick:hover {
+  background:var(--dsw-alias-interactive-bg-hover,var(--dsw-bg-hover,#7f7f7f1f));
+}
+
+.wgConfigPickLabel {
+  flex:none;
+  max-width:60%;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+
+.wgConfigPickAction {
+  margin-left:auto;
+  color:var(--dsw-fg-2,inherit);
+  font-size:12px;
+}
+
+.wgConfigList {
+  display:flex;
+  flex-direction:column;
+  gap:2px;
+  padding-top:10px;
+  border-top:1px solid var(--dsw-alias-border-l2,#7f7f7f33);
+}
+
+.wgConfigRow {
+  display:flex;
+  align-items:center;
+  gap:8px;
+  min-height:32px;
+  padding:0 4px;
+  border-radius:6px;
+}
+
+.wgConfigRow:hover {
+  background:var(--dsw-bg-hover,#7f7f7f1f);
+}
+
+.wgConfigMeta {
+  color:var(--dsw-fg-3,#7f7f7fcc);
+  font-size:11px;
+  white-space:nowrap;
+}
+
+.wgConfigActions {
+  margin-left:auto;
+  display:inline-flex;
+  align-items:center;
+  gap:2px;
+}
+
+.wgConfigMono {
+  font-family:'Cascadia Mono',Consolas,monospace;
+}
+
+.wgConfigSelect {
+  appearance:auto;
+}
+
+.wgConfigPathRow {
+  display:flex;
+  align-items:center;
+  gap:8px;
+}
+
+.wgConfigPath {
+  flex:1;
+  min-width:0;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+  color:var(--dsw-fg-2,inherit);
+  font-size:12px;
+}
+
+/* @icon-picker */
+.wgIconPickerDialog {
+  width:min(560px,100%);
+  max-height:100%;
+}
+
+.wgIconPickerContent {
+  min-height:0;
+  overflow-x:hidden;
+  overflow-y:auto;
+}
+
+.wgIconPickerBody {
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+}
+
+.wgIconPickerSections {
+  max-height:420px;
+}
+
+.wgIconPickerPreview {
+  display:inline-flex;
+  align-items:center;
+  gap:8px;
+  min-width:0;
+}
+
+.wgIconPickerPreviewLabel {
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+  color:var(--dsw-fg-2,inherit);
+  font-size:12px;
+}
+
+.wgIconPickerSpacer {
+  flex:1;
+}

@@ -64,6 +64,10 @@ export declare const SCIENCE_ICON_SECTIONS: readonly [{
 export declare const SCIENCE_ICON_ART: Record<ScienceIconId, readonly SciencePrimitive[]>;
 /** Research icon id → picker section key. */
 export declare const SCIENCE_ICON_SECTION_OF: Record<ScienceIconId, (typeof SCIENCE_ICON_SECTIONS)[number]['key']>;
+/** One primitive → its SVG element. Shared with the self-drawn linear set. */
+export declare function Primitive({ primitive }: {
+    primitive: SciencePrimitive;
+}): ReactElement;
 /**
  * Render one research icon in the Host glyph's visual language: 16x16,
  * `currentColor` stroke, 1.3px, round joins, decorative for screen readers (the
