@@ -215,12 +215,16 @@ export type WorkspaceGroupsKey =
   | 'config.tab.workspace'
   | 'config.tab.settings'
   | 'config.cat.name'
+  | 'config.cat.nameHint'
   | 'config.cat.namePlaceholder'
   | 'config.cat.color'
+  | 'config.cat.colorHint'
   | 'config.cat.icon'
+  | 'config.cat.iconHint'
   | 'config.cat.iconChoose'
   | 'config.cat.iconDefault'
   | 'config.cat.preview'
+  | 'config.cat.previewEmpty'
   | 'config.cat.create'
   | 'config.cat.creating'
   | 'config.cat.existing'
@@ -232,15 +236,19 @@ export type WorkspaceGroupsKey =
   | 'config.cat.pin'
   | 'config.cat.unpin'
   | 'config.ws.name'
+  | 'config.ws.nameHint'
   | 'config.ws.namePlaceholder'
   | 'config.ws.nameDuplicate'
   | 'config.ws.git'
+  | 'config.ws.gitLabelHint'
   | 'config.ws.gitPlaceholder'
   | 'config.ws.gitHint'
   | 'config.ws.gitInvalid'
   | 'config.ws.category'
+  | 'config.ws.categoryHint'
   | 'config.ws.categoryNone'
   | 'config.ws.folder'
+  | 'config.ws.folderHint'
   | 'config.ws.folderEmpty'
   | 'config.ws.folderLocal'
   | 'config.ws.folderCloud'
@@ -268,6 +276,7 @@ export type WorkspaceGroupsKey =
   | 'config.ws.folderParent'
   | 'config.ws.cloneTarget'
   | 'config.ws.cloning'
+  | 'config.ws.footHint'
   | 'config.settings.unavailable'
   | 'iconPicker.title'
   | 'iconPicker.search'
@@ -490,13 +499,17 @@ export const zh: WorkspaceGroupsDict = {
   'config.tab.category': '添加分类',
   'config.tab.workspace': '添加工作区',
   'config.tab.settings': '配置页',
-  'config.cat.name': '名称',
-  'config.cat.namePlaceholder': '分类名称',
+  'config.cat.name': '分类名称',
+  'config.cat.nameHint': '不能和已有分类重名',
+  'config.cat.namePlaceholder': '例如：临时项目',
   'config.cat.color': '颜色',
+  'config.cat.colorHint': '可选，创建后可在外观里改',
   'config.cat.icon': '图标',
-  'config.cat.iconChoose': '选择图标',
+  'config.cat.iconHint': '默认文件夹；点「更换图标」按钮在弹出页里选',
+  'config.cat.iconChoose': '更换图标',
   'config.cat.iconDefault': '默认图标',
   'config.cat.preview': '预览',
+  'config.cat.previewEmpty': '新分类',
   'config.cat.create': '创建分类',
   'config.cat.creating': '创建中…',
   'config.cat.existing': '本机已有分类',
@@ -508,15 +521,19 @@ export const zh: WorkspaceGroupsDict = {
   'config.cat.pin': '置顶',
   'config.cat.unpin': '取消置顶',
   'config.ws.name': '工作区名称',
-  'config.ws.namePlaceholder': '给工作区取名',
+  'config.ws.nameHint': '不能和已有工作区重名',
+  'config.ws.namePlaceholder': '例如：models-v2',
   'config.ws.nameDuplicate': '已存在同名工作区',
   'config.ws.git': '或从 Git 仓库克隆',
-  'config.ws.gitPlaceholder': 'https://、ssh:// 或 git@host:owner/repo.git',
-  'config.ws.gitHint': '填仓库地址，名称自动取仓库名；创建时把仓库克隆到所选文件夹下的同名子目录',
+  'config.ws.gitLabelHint': '填仓库地址，名称自动取仓库名',
+  'config.ws.gitPlaceholder': 'https://github.com/owner/repo.git',
+  'config.ws.gitHint': '支持 https://、ssh://、git@host:owner/repo.git。在名称框里粘 Git 地址会被识别出来，不会直接当成工作区名字；创建时把仓库克隆到所选文件夹下的同名子目录。',
   'config.ws.gitInvalid': '不是有效的 Git 地址：需要 https://、ssh:// 或 git@host:owner/repo.git',
   'config.ws.category': '归入分类',
+  'config.ws.categoryHint': '点一下切换',
   'config.ws.categoryNone': '不归类',
   'config.ws.folder': '工作区文件夹',
+  'config.ws.folderHint': '必选',
   'config.ws.folderEmpty': '尚未选择文件夹',
   'config.ws.folderLocal': '本地',
   'config.ws.folderCloud': '云端',
@@ -539,11 +556,12 @@ export const zh: WorkspaceGroupsDict = {
   'config.ws.folderRegistering': '登记中…',
   'config.ws.folderRemoteHint': '选择云端文件夹会立即把它登记为远程工作区',
   'config.ws.pathDuplicate': '该文件夹已经是工作区',
-  'config.ws.create': '添加工作区',
-  'config.ws.creating': '添加中…',
+  'config.ws.create': '创建工作区',
+  'config.ws.creating': '创建中…',
   'config.ws.folderParent': '克隆到哪个文件夹（父目录）',
   'config.ws.cloneTarget': '将克隆到 {path}',
   'config.ws.cloning': '克隆中…',
+  'config.ws.footHint': '填好名称并选好文件夹才能创建。',
   'config.settings.unavailable': '配置页暂不可用',
   'iconPicker.title': '选择图标',
   'iconPicker.search': '搜索图标',
@@ -765,13 +783,17 @@ export const en: WorkspaceGroupsDict = {
   'config.tab.category': 'Add category',
   'config.tab.workspace': 'Add workspace',
   'config.tab.settings': 'Settings',
-  'config.cat.name': 'Name',
-  'config.cat.namePlaceholder': 'Category name',
+  'config.cat.name': 'Category name',
+  'config.cat.nameHint': 'Must differ from existing categories',
+  'config.cat.namePlaceholder': 'e.g. Temporary project',
   'config.cat.color': 'Color',
+  'config.cat.colorHint': 'Optional; change it later under Appearance',
   'config.cat.icon': 'Icon',
-  'config.cat.iconChoose': 'Choose icon',
+  'config.cat.iconHint': 'Folder by default; pick one in the popup behind "Change icon"',
+  'config.cat.iconChoose': 'Change icon',
   'config.cat.iconDefault': 'Default icon',
   'config.cat.preview': 'Preview',
+  'config.cat.previewEmpty': 'New category',
   'config.cat.create': 'Create category',
   'config.cat.creating': 'Creating…',
   'config.cat.existing': 'Categories on this machine',
@@ -783,15 +805,19 @@ export const en: WorkspaceGroupsDict = {
   'config.cat.pin': 'Pin',
   'config.cat.unpin': 'Unpin',
   'config.ws.name': 'Workspace name',
-  'config.ws.namePlaceholder': 'Name this workspace',
+  'config.ws.nameHint': 'Must differ from existing workspaces',
+  'config.ws.namePlaceholder': 'e.g. models-v2',
   'config.ws.nameDuplicate': 'A workspace with this name already exists',
   'config.ws.git': 'Or clone from a Git repository',
-  'config.ws.gitPlaceholder': 'https://, ssh:// or git@host:owner/repo.git',
-  'config.ws.gitHint': 'Paste a repository URL to derive the name; on create the repository is cloned into a new subfolder of the chosen folder',
+  'config.ws.gitLabelHint': 'Paste a repository URL to derive the name',
+  'config.ws.gitPlaceholder': 'https://github.com/owner/repo.git',
+  'config.ws.gitHint': 'Supports https://, ssh:// and git@host:owner/repo.git. A Git URL pasted into the name box is recognised, never taken as the workspace name; on create the repository is cloned into a new subfolder of the chosen folder.',
   'config.ws.gitInvalid': 'Not a valid Git URL: expected https://, ssh:// or git@host:owner/repo.git',
   'config.ws.category': 'Category',
+  'config.ws.categoryHint': 'Click to switch',
   'config.ws.categoryNone': 'No category',
   'config.ws.folder': 'Workspace folder',
+  'config.ws.folderHint': 'Required',
   'config.ws.folderEmpty': 'No folder chosen yet',
   'config.ws.folderLocal': 'Local',
   'config.ws.folderCloud': 'Cloud',
@@ -814,11 +840,12 @@ export const en: WorkspaceGroupsDict = {
   'config.ws.folderRegistering': 'Registering…',
   'config.ws.folderRemoteHint': 'Picking a cloud folder registers it as a remote workspace right away',
   'config.ws.pathDuplicate': 'This folder is already a workspace',
-  'config.ws.create': 'Add workspace',
-  'config.ws.creating': 'Adding…',
+  'config.ws.create': 'Create workspace',
+  'config.ws.creating': 'Creating…',
   'config.ws.folderParent': 'Folder to clone into (parent)',
   'config.ws.cloneTarget': 'Will be cloned into {path}',
   'config.ws.cloning': 'Cloning…',
+  'config.ws.footHint': 'Fill in a name and choose a folder to create.',
   'config.settings.unavailable': 'Settings are unavailable',
   'iconPicker.title': 'Choose icon',
   'iconPicker.search': 'Search icons',

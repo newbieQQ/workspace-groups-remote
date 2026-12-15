@@ -2040,15 +2040,64 @@
 }
 
 .wgConfigLabel {
-  color:var(--dsw-fg-3,#7f7f7fcc);
-  font-size:11px;
+  display:flex;
+  align-items:baseline;
+  justify-content:space-between;
+  gap:12px;
+  color:var(--dsw-fg-1,inherit);
+  font-size:13px;
   font-weight:600;
+}
+
+.wgConfigLabelHint {
+  flex:none;
+  max-width:70%;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+  color:var(--dsw-fg-3,#7f7f7fcc);
+  font-size:12px;
+  font-weight:400;
 }
 
 .wgConfigHint {
   color:var(--dsw-fg-3,#7f7f7fcc);
   font-size:11px;
   line-height:16px;
+}
+
+/* Inputs: the mock's 36px field, with a leading glyph where it has one. */
+.wgConfigView .wgRenameInput {
+  height:36px;
+  padding:0 12px;
+  border-radius:8px;
+}
+
+.wgConfigInput {
+  position:relative;
+  display:flex;
+  align-items:center;
+}
+
+.wgConfigInput .wgRenameInput {
+  padding-left:36px;
+}
+
+.wgConfigInputIcon {
+  position:absolute;
+  left:12px;
+  display:inline-flex;
+  width:16px;
+  height:16px;
+  color:var(--dsw-fg-3,#7f7f7fcc);
+  pointer-events:none;
+}
+
+.wgConfigInputIcon > svg {
+  display:block;
+  width:16px;
+  height:16px;
+  flex:none;
 }
 
 .wgConfigFoot {
@@ -2064,27 +2113,60 @@
 .wgConfigPreview {
   display:inline-flex;
   align-items:center;
-  gap:8px;
-  min-height:28px;
+  gap:10px;
+  min-height:36px;
+  min-width:0;
 }
 
-.wgConfigPreview[data-wg-color] .wgCategoryIcon,
+.wgConfigPreview .wgCategoryLabel {
+  font-size:14px;
+  font-weight:500;
+}
+
 .wgCategoryIcon[data-wg-color] {
   color:var(--wg-group-tint);
+}
+
+/* Category glyph tile: solid tint behind a white glyph, as in the approved mock.
+   Declared after the tint rule above so the glyph stays white on the tile. */
+.wgConfigTile {
+  width:28px;
+  height:28px;
+  border-radius:7px;
+  background:var(--wg-group-tint,#8a8a8a);
+  color:#fff;
+}
+
+.wgConfigTile[data-wg-color] {
+  color:#fff;
+}
+
+.wgConfigTile > svg {
+  width:16px;
+  height:16px;
+}
+
+/* Round swatches and a white default swatch, as in the mock. */
+.wgConfigView .wgSwatch {
+  border-radius:50%;
+}
+
+.wgConfigView .wgSwatchDefault {
+  background:var(--dsw-bg-1,#fff);
 }
 
 .wgConfigPick {
   display:flex;
   align-items:center;
-  gap:8px;
-  height:36px;
+  gap:10px;
+  height:44px;
   padding:0 12px;
   border:0;
-  border-radius:6px;
+  border-radius:8px;
   background:var(--dsw-bg-hover,#7f7f7f1f);
   color:var(--dsw-fg-1,inherit);
   font:inherit;
-  font-size:13px;
+  font-size:14px;
   text-align:left;
   cursor:pointer;
 }
@@ -2103,8 +2185,20 @@
 
 .wgConfigPickAction {
   margin-left:auto;
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
   color:var(--dsw-fg-2,inherit);
-  font-size:12px;
+  font-size:13px;
+}
+
+.wgConfigChevron {
+  flex:none;
+  width:6px;
+  height:6px;
+  border-top:1.5px solid currentColor;
+  border-right:1.5px solid currentColor;
+  transform:rotate(45deg);
 }
 
 .wgConfigList {
@@ -2118,19 +2212,25 @@
 .wgConfigRow {
   display:flex;
   align-items:center;
-  gap:8px;
-  min-height:32px;
+  gap:10px;
+  min-height:44px;
   padding:0 4px;
-  border-radius:6px;
+  border-radius:8px;
 }
 
 .wgConfigRow:hover {
   background:var(--dsw-bg-hover,#7f7f7f1f);
 }
 
+.wgConfigRow .wgCategoryLabel {
+  flex:none;
+  max-width:60%;
+  font-size:14px;
+}
+
 .wgConfigMeta {
   color:var(--dsw-fg-3,#7f7f7fcc);
-  font-size:11px;
+  font-size:12px;
   white-space:nowrap;
 }
 
@@ -2138,7 +2238,18 @@
   margin-left:auto;
   display:inline-flex;
   align-items:center;
-  gap:2px;
+  gap:14px;
+}
+
+.wgConfigActions .wgSmallAction {
+  border:0;
+  padding:2px 0;
+  color:var(--dsw-fg-1,inherit);
+  font-size:13px;
+}
+
+.wgConfigActions .wgSmallAction:hover {
+  color:var(--dsw-accent,#4c8dff);
 }
 
 .wgConfigMono {

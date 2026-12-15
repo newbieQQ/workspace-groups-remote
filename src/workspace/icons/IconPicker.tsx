@@ -12,7 +12,7 @@
  */
 import { useEffect, useMemo, useState } from 'react'
 import { Button, IconFolderCloseMedium, Modal } from '@deepseek-ai/dsh-client-ui-primitives'
-import { HOST_EXTRA_ICON_IDS, HOST_ICON_IDS, LINE_ICON_IDS, type GroupIconId } from '../groups/types.ts'
+import { HOST_EXTRA_ICON_IDS, HOST_ICON_IDS, LINE_ICON_IDS, type GroupColor, type GroupIconId } from '../groups/types.ts'
 import type { GroupsBrowserProps } from '../ui/contract.ts'
 import { GROUP_EMOJI_ICONS, GROUP_ICON_LABELS } from './group-icon-labels.ts'
 import { SCIENCE_ICON_SECTIONS } from './group-icons-science.tsx'
@@ -83,11 +83,13 @@ export interface IconPickerProps {
   onClose: () => void
   /** Apply the draft ('' = default folder icon). */
   onConfirm: (icon: string) => void
+  /** Colour of the category being edited; tints the footer preview tile. */
+  color?: GroupColor | undefined
   /** Dictionary accessor (workspaceGroups namespace). */
   t: Translate
 }
 
-export function IconPicker({ open, value, onClose, onConfirm, t }: IconPickerProps) {
+export function IconPicker({ open, value, onClose, onConfirm, color, t }: IconPickerProps) {
   const [draft, setDraft] = useState(value)
   const [query, setQuery] = useState('')
 
@@ -120,7 +122,7 @@ export function IconPicker({ open, value, onClose, onConfirm, t }: IconPickerPro
       footer={(
         <>
           <span className="wgIconPickerPreview" aria-label={t('iconPicker.preview')}>
-            <span className="wgCategoryIcon">
+            <span className="wgCategoryIcon wgConfigTile" data-wg-color={color}>
               <CategoryGlyph icon={draft === '' ? undefined : draft} fallback={<IconFolderCloseMedium />} />
             </span>
             <span className="wgIconPickerPreviewLabel">{iconLabel(draft, t)}</span>

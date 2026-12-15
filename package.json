@@ -1,6 +1,6 @@
 {
   "name": "workspace-groups-remote",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "Merged DSH bundle: the workspace-groups sidebar manager (category -> project -> session grouped tree, session tab strip) plus dsh-remote-ssh (VSCode Remote-SSH-like remote development: remote workspaces, file access, integrated terminal) in one installable package.",
   "keywords": [
     "dsh",
@@ -71,6 +71,7 @@
     }
   },
   "scripts": {
+    "docs:api": "npm run build:types && node scripts/wiki-api.mjs",
     "build": "node scripts/build-safe.mjs",
     "build:inner": "node scripts/build-remote-ssh-client.mjs && node -e \"require('node:fs').rmSync('lib', { recursive: true, force: true })\" && tsc -p tsconfig.build.json --noEmit false --declaration --emitDeclarationOnly --outDir lib/types && tsdown && node scripts/build-bundle.mjs",
     "build:types": "tsc -p tsconfig.build.json --noEmit false --declaration --emitDeclarationOnly --outDir lib/types",

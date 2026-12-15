@@ -1,3 +1,6 @@
+> **开发入口**　[功能与调用示例](wiki/Home.md) · [宿主接口](wiki/Host.md) · [构建和扩展](wiki/Development.md)
+
+
 <p align="right">
   <strong>English</strong> · <a href="./README_ZH.md">简体中文</a>
 </p>
@@ -9,7 +12,7 @@
 </p>
 
 <p align="center">
-  <a href="https://git.qyhhh.top/DeepsSeekHarness/workspace-groups-remote"><img alt="version" src="https://img.shields.io/badge/version-1.4.0-2f6feb"></a>
+<a href="https://git.qyhhh.top/DeepsSeekHarness/workspace-groups-remote"><img alt="version" src="https://img.shields.io/badge/version-1.5.0-2f6feb"></a>
   <img alt="license" src="https://img.shields.io/badge/license-MIT-3fb950">
   <img alt="platform" src="https://img.shields.io/badge/platform-DeepSeek%20Harness-5b6bff">
   <img alt="node" src="https://img.shields.io/badge/node-%E2%89%A5%2020-339933">

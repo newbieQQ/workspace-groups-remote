@@ -9,7 +9,7 @@
  * merged client entry published through `settings-bridge`.
  */
 import { useState } from 'react'
-import { Button, IconFolderCloseMedium, Modal } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, IconFolderCloseMedium, IconLinkOutlineMedium, Modal } from '@deepseek-ai/dsh-client-ui-primitives'
 import {
   GROUP_COLORS,
   UNCATEGORIZED_LABEL,
@@ -243,29 +243,41 @@ export function ConfigPage(props: ConfigPageProps) {
         {/* ---------------- add category ---------------- */}
         <div className="wgConfigView" hidden={view !== 'category'}>
           <div className="wgConfigField">
-            <div className="wgConfigLabel">{t('config.cat.name')}</div>
-            <input
-              className="wgRenameInput"
-              value={name}
-              aria-label={t('config.cat.name')}
-              placeholder={t('config.cat.namePlaceholder')}
-              onChange={(e) => { setName(e.target.value); setCatError(null) }}
-              onKeyDown={(e) => { if (e.key === 'Enter') void submitCategory() }}
-            />
+            <div className="wgConfigLabel">
+              <span>{t('config.cat.name')}</span>
+              <span className="wgConfigLabelHint">{t('config.cat.nameHint')}</span>
+            </div>
+            <div className="wgConfigInput">
+              <span className="wgConfigInputIcon"><CategoryGlyph icon="tag" /></span>
+              <input
+                className="wgRenameInput"
+                value={name}
+                aria-label={t('config.cat.name')}
+                placeholder={t('config.cat.namePlaceholder')}
+                onChange={(e) => { setName(e.target.value); setCatError(null) }}
+                onKeyDown={(e) => { if (e.key === 'Enter') void submitCategory() }}
+              />
+            </div>
             {nameIssue !== null && <div className="wgAddError" role="alert">{nameIssue}</div>}
           </div>
           <div className="wgConfigField">
-            <div className="wgConfigLabel">{t('config.cat.icon')}</div>
+            <div className="wgConfigLabel">
+              <span>{t('config.cat.icon')}</span>
+              <span className="wgConfigLabelHint">{t('config.cat.iconHint')}</span>
+            </div>
             <button type="button" className="wgConfigPick" onClick={() => { setPickerOpen(true) }}>
-              <span className="wgCategoryIcon" data-wg-color={color}>
+              <span className="wgCategoryIcon wgConfigTile" data-wg-color={color}>
                 <CategoryGlyph icon={icon === '' ? undefined : icon} fallback={<IconFolderCloseMedium />} />
               </span>
               <span className="wgConfigPickLabel">{iconLabel(icon, t)}</span>
-              <span className="wgConfigPickAction">{t('config.cat.iconChoose')}</span>
+              <span className="wgConfigPickAction">{t('config.cat.iconChoose')}<span className="wgConfigChevron" /></span>
             </button>
           </div>
           <div className="wgConfigField">
-            <div className="wgConfigLabel">{t('config.cat.color')}</div>
+            <div className="wgConfigLabel">
+              <span>{t('config.cat.color')}</span>
+              <span className="wgConfigLabelHint">{t('config.cat.colorHint')}</span>
+            </div>
             <div className="wgSwatchRow" role="group" aria-label={t('config.cat.color')}>
               <button
                 type="button"
@@ -291,10 +303,10 @@ export function ConfigPage(props: ConfigPageProps) {
           </div>
           <div className="wgConfigFoot">
             <span className="wgConfigPreview" data-wg-color={color} aria-label={t('config.cat.preview')}>
-              <span className="wgCategoryIcon">
+              <span className="wgCategoryIcon wgConfigTile">
                 <CategoryGlyph icon={icon === '' ? undefined : icon} fallback={<IconFolderCloseMedium />} />
               </span>
-              <span className="wgCategoryLabel">{nameTrimmed}</span>
+              <span className="wgCategoryLabel">{nameTrimmed === '' ? t('config.cat.previewEmpty') : nameTrimmed}</span>
             </span>
             <span className="wgConfigSpacer" />
             <Button variant="primary" disabled={catBlocked} onClick={() => { void submitCategory() }}>
@@ -308,17 +320,17 @@ export function ConfigPage(props: ConfigPageProps) {
             {categories.length === 0 && <div className="wgEmpty">{t('config.cat.empty')}</div>}
             {categories.map(item => (
               <div key={item.key} className="wgConfigRow">
-                <span className="wgCategoryIcon" data-wg-color={item.appearance?.color}>
+                <span className="wgCategoryIcon wgConfigTile" data-wg-color={item.appearance?.color}>
                   <CategoryGlyph icon={item.appearance?.icon} fallback={<IconFolderCloseMedium />} />
                 </span>
                 <span className="wgCategoryLabel">{item.label}</span>
                 <span className="wgConfigMeta">{t('config.cat.count').replace('{n}', String(item.workspaceCount))}</span>
                 <span className="wgConfigActions">
-                  <button type="button" className="wgSmallAction" disabled={busy} onClick={() => { props.onEditAppearance(item.key) }}>
-                    {t('config.cat.appearance')}
-                  </button>
                   <button type="button" className="wgSmallAction" disabled={busy} onClick={() => { props.onRenameCategory(item.key) }}>
                     {t('config.cat.rename')}
+                  </button>
+                  <button type="button" className="wgSmallAction" disabled={busy} onClick={() => { props.onEditAppearance(item.key) }}>
+                    {t('config.cat.appearance')}
                   </button>
                   <button type="button" className="wgSmallAction" disabled={busy} onClick={() => { props.onTogglePinned(item.key) }}>
                     {item.appearance?.pinned === true ? t('config.cat.unpin') : t('config.cat.pin')}
@@ -335,32 +347,47 @@ export function ConfigPage(props: ConfigPageProps) {
         {/* ---------------- add workspace ---------------- */}
         <div className="wgConfigView" hidden={view !== 'workspace'}>
           <div className="wgConfigField">
-            <div className="wgConfigLabel">{t('config.ws.name')}</div>
-            <input
-              className="wgRenameInput"
-              value={wsName}
-              aria-label={t('config.ws.name')}
-              placeholder={t('config.ws.namePlaceholder')}
-              onChange={(e) => { onNameChange(e.target.value); setWsError(null) }}
-              onKeyDown={(e) => { if (e.key === 'Enter') void submitWorkspace() }}
-            />
+            <div className="wgConfigLabel">
+              <span>{t('config.ws.name')}</span>
+              <span className="wgConfigLabelHint">{t('config.ws.nameHint')}</span>
+            </div>
+            <div className="wgConfigInput">
+              <span className="wgConfigInputIcon"><CategoryGlyph icon="tag" /></span>
+              <input
+                className="wgRenameInput"
+                value={wsName}
+                aria-label={t('config.ws.name')}
+                placeholder={t('config.ws.namePlaceholder')}
+                onChange={(e) => { onNameChange(e.target.value); setWsError(null) }}
+                onKeyDown={(e) => { if (e.key === 'Enter') void submitWorkspace() }}
+              />
+            </div>
             {wsNameIssue !== null && <div className="wgAddError" role="alert">{wsNameIssue}</div>}
           </div>
           <div className="wgConfigField">
-            <div className="wgConfigLabel">{t('config.ws.git')}</div>
-            <input
-              className="wgRenameInput wgConfigMono"
-              value={wsGit}
-              aria-label={t('config.ws.git')}
-              placeholder={t('config.ws.gitPlaceholder')}
-              onChange={(e) => { onGitChange(e.target.value) }}
-              onKeyDown={(e) => { if (e.key === 'Enter') void submitWorkspace() }}
-            />
+            <div className="wgConfigLabel">
+              <span>{t('config.ws.git')}</span>
+              <span className="wgConfigLabelHint">{t('config.ws.gitLabelHint')}</span>
+            </div>
+            <div className="wgConfigInput">
+              <span className="wgConfigInputIcon"><IconLinkOutlineMedium /></span>
+              <input
+                className="wgRenameInput wgConfigMono"
+                value={wsGit}
+                aria-label={t('config.ws.git')}
+                placeholder={t('config.ws.gitPlaceholder')}
+                onChange={(e) => { onGitChange(e.target.value) }}
+                onKeyDown={(e) => { if (e.key === 'Enter') void submitWorkspace() }}
+              />
+            </div>
             {wsGitIssue !== null && <div className="wgAddError" role="alert">{wsGitIssue}</div>}
             <div className="wgConfigHint">{t('config.ws.gitHint')}</div>
           </div>
           <div className="wgConfigField">
-            <div className="wgConfigLabel">{t('config.ws.category')}</div>
+            <div className="wgConfigLabel">
+              <span>{t('config.ws.category')}</span>
+              <span className="wgConfigLabelHint">{t('config.ws.categoryHint')}</span>
+            </div>
             <select
               className="wgRenameInput wgConfigSelect"
               value={wsCategory}
@@ -372,7 +399,10 @@ export function ConfigPage(props: ConfigPageProps) {
             </select>
           </div>
           <div className="wgConfigField">
-            <div className="wgConfigLabel">{t(wsGitTrimmed === '' ? 'config.ws.folder' : 'config.ws.folderParent')}</div>
+            <div className="wgConfigLabel">
+              <span>{t(wsGitTrimmed === '' ? 'config.ws.folder' : 'config.ws.folderParent')}</span>
+              <span className="wgConfigLabelHint">{t('config.ws.folderHint')}</span>
+            </div>
             <FolderPicker
               value={wsPath}
               onChange={(path) => { setWsPath(path); setWsError(null) }}
@@ -387,6 +417,7 @@ export function ConfigPage(props: ConfigPageProps) {
             )}
           </div>
           <div className="wgConfigFoot">
+            <span className="wgConfigHint">{t('config.ws.footHint')}</span>
             <span className="wgConfigSpacer" />
             <Button variant="primary" disabled={wsBlocked} onClick={() => { void submitWorkspace() }}>
               {wsBusy ? t(wsGitTrimmed === '' ? 'config.ws.creating' : 'config.ws.cloning') : t('config.ws.create')}
@@ -405,6 +436,7 @@ export function ConfigPage(props: ConfigPageProps) {
       <IconPicker
         open={pickerOpen}
         value={icon}
+        color={color}
         onClose={() => { setPickerOpen(false) }}
         onConfirm={(next) => { setIcon(next); setPickerOpen(false) }}
         t={t}
