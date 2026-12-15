@@ -1362,6 +1362,10 @@
   height:20px;
   border-radius:5px;
   padding:0;
+  position:relative;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
 }
 
 .wgSwatch[data-wg-color] {
@@ -1373,13 +1377,44 @@
   opacity:.5;
 }
 
-.wgSwatchActive {
-  outline:2px solid var(--dsw-accent,#4a90d9);
-  outline-offset:1px;
+/* The active swatch is marked by its check alone — no outer outline: that
+   ring leaned into the 6px gap and clipped the white default swatch's edge. */
+.wgSwatchActive::after {
+  content:'';
+  box-sizing:border-box;
+  display:block;
+  width:4px;
+  height:8px;
+  border:solid #fff;
+  border-width:0 2px 2px 0;
+  transform:rotate(45deg) translate(-1px,-1px);
+}
+
+.wgSwatchDefault.wgSwatchActive::after {
+  border-color:var(--dsw-accent,#4a90d9);
 }
 
 .wgSwatchDefault {
   background:var(--dsw-bg-hover,#7f7f7f1f);
+}
+
+/* The default ("no colour") swatch carries a diagonal slash so it cannot be
+   mistaken for an unset input. */
+.wgSwatchDefault::before {
+  content:'';
+  position:absolute;
+  left:50%;
+  top:50%;
+  width:14px;
+  height:1.5px;
+  border-radius:1px;
+  background:var(--dsw-fg-3,#81858c);
+  transform:translate(-50%,-50%) rotate(45deg);
+  pointer-events:none;
+}
+
+.wgSwatchDefault.wgSwatchActive::before {
+  display:none;
 }
 
 /* One height-capped scroller for every icon section (common presets, the four
@@ -1981,6 +2016,9 @@
   overflow-x:hidden;
   overflow-y:auto;
   overscroll-behavior:contain;
+  /* Keep the scrollbar off the content/card border instead of letting it
+     squeeze right against it. */
+  padding-right:8px;
 }
 
 /* Nothing is squeezed to fit: a long view scrolls the body. */
@@ -1994,33 +2032,66 @@
   z-index:1;
   align-self:flex-start;
   display:inline-flex;
-  gap:4px;
+  gap:2px;
   padding:4px;
-  border-radius:8px;
+  border-radius:11px;
   background:var(--dsw-alias-bg-module-platform,var(--dsw-bg-2,#7f7f7f14));
+  box-shadow:inset 0 0 0 1px var(--dsw-alias-border-l2,#7f7f7f33);
 }
 
 .wgConfigTab {
-  height:30px;
+  display:inline-flex;
+  align-items:center;
+  gap:7px;
+  height:34px;
   padding:0 14px;
   border:0;
-  border-radius:6px;
+  border-radius:8px;
   background:transparent;
   color:var(--dsw-fg-2,inherit);
   font:inherit;
   font-size:13px;
+  font-weight:500;
   cursor:pointer;
+  transition:background .15s,color .15s;
 }
 
-.wgConfigTab:hover {
+.wgConfigTab:hover:not(.wgConfigTabActive) {
   background:var(--dsw-alias-interactive-bg-hover,var(--dsw-bg-hover,#7f7f7f1f));
   color:var(--dsw-fg-1,inherit);
+}
+
+.wgConfigTab:focus-visible {
+  outline:2px solid var(--dsw-accent,#4a90d9);
+  outline-offset:2px;
 }
 
 .wgConfigTabActive {
   background:var(--dsw-alias-bg-layer-3,var(--dsw-bg-1,#fff));
   color:var(--dsw-fg-1,inherit);
-  box-shadow:inset 0 0 0 .5px var(--dsw-alias-border-l3,#7f7f7f40);
+  font-weight:600;
+  box-shadow:0 1px 2px rgba(16,24,40,.13),0 0 0 1px var(--dsw-alias-border-l3,#7f7f7f40);
+}
+
+.wgConfigTabIcon {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  width:16px;
+  height:16px;
+  flex:none;
+  color:var(--dsw-fg-3,#7f7f7fcc);
+}
+
+.wgConfigTabIcon > svg {
+  display:block;
+  width:16px;
+  height:16px;
+  flex:none;
+}
+
+.wgConfigTabActive .wgConfigTabIcon {
+  color:var(--dsw-accent,#4a90d9);
 }
 
 .wgConfigView {
@@ -2123,27 +2194,16 @@
   font-weight:500;
 }
 
-.wgCategoryIcon[data-wg-color] {
+.wgCategoryIcon[data-wg-color],
+.wgConfigPreview[data-wg-color] .wgCategoryIcon,
+.wgConfigRow[data-wg-color] .wgCategoryIcon {
   color:var(--wg-group-tint);
 }
 
-/* Category glyph tile: solid tint behind a white glyph, as in the approved mock.
-   Declared after the tint rule above so the glyph stays white on the tile. */
-.wgConfigTile {
-  width:28px;
-  height:28px;
-  border-radius:7px;
-  background:var(--wg-group-tint,#8a8a8a);
-  color:#fff;
-}
-
-.wgConfigTile[data-wg-color] {
-  color:#fff;
-}
-
-.wgConfigTile > svg {
-  width:16px;
-  height:16px;
+/* Category rows in the config page reuse the sidebar language: a tinted outline
+   glyph plus a 2px left rail, rather than a separate solid tile. */
+.wgConfigRow[data-wg-color] {
+  box-shadow:inset 2px 0 0 var(--wg-group-tint);
 }
 
 /* Round swatches and a white default swatch, as in the mock. */
@@ -2331,6 +2391,15 @@
   position:static;
 }
 
+/* The picker's 本地/云端 switch shares the config tab classes; without a
+   scoped active state its white-on-white pill was almost invisible. */
+.wgFolderModes .wgConfigTabActive {
+  background:var(--dsw-accent,#4a90d9);
+  color:#fff;
+  box-shadow:none;
+  font-weight:600;
+}
+
 .wgFolderBar {
   display:flex;
   align-items:center;
@@ -2380,8 +2449,10 @@
 }
 
 .wgFolderChipActive {
-  color:var(--dsw-fg-1,inherit);
+  color:var(--dsw-accent,#4a90d9);
+  background:color-mix(in srgb,var(--dsw-accent,#4a90d9) 13%,transparent);
   box-shadow:inset 0 0 0 1px var(--dsw-accent,#4a90d9);
+  font-weight:600;
 }
 
 .wgFolderList {
@@ -2414,6 +2485,17 @@
 
 .wgFolderRow:hover {
   background:var(--dsw-bg-hover,#7f7f7f1f);
+}
+
+.wgFolderRow[aria-selected="true"] {
+  background:color-mix(in srgb,var(--dsw-accent,#4a90d9) 13%,transparent);
+  box-shadow:inset 2px 0 0 var(--dsw-accent,#4a90d9);
+  color:var(--dsw-accent,#4a90d9);
+  font-weight:600;
+}
+
+.wgFolderRow[aria-selected="true"]:hover {
+  background:color-mix(in srgb,var(--dsw-accent,#4a90d9) 19%,transparent);
 }
 
 .wgFolderRow svg {
@@ -2461,6 +2543,7 @@
   overflow:hidden;
   text-overflow:ellipsis;
   white-space:nowrap;
-  color:var(--dsw-fg-2,inherit);
+  color:var(--dsw-fg-1,inherit);
   font-size:12px;
+  font-weight:500;
 }

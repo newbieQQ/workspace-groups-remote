@@ -122,7 +122,7 @@ export function IconPicker({ open, value, onClose, onConfirm, color, t }: IconPi
       footer={(
         <>
           <span className="wgIconPickerPreview" aria-label={t('iconPicker.preview')}>
-            <span className="wgCategoryIcon wgConfigTile" data-wg-color={color}>
+            <span className="wgCategoryIcon" data-wg-color={color}>
               <CategoryGlyph icon={draft === '' ? undefined : draft} fallback={<IconFolderCloseMedium />} />
             </span>
             <span className="wgIconPickerPreviewLabel">{iconLabel(draft, t)}</span>

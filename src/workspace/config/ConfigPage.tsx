@@ -9,7 +9,7 @@
  * merged client entry published through `settings-bridge`.
  */
 import { useState } from 'react'
-import { Button, IconFolderCloseMedium, IconLinkOutlineMedium, Modal } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, IconFolderCloseMedium, IconFolderOpenOutlineMedium, IconLinkOutlineMedium, IconSlidersTwoOutlineMedium, Modal } from '@deepseek-ai/dsh-client-ui-primitives'
 import {
   GROUP_COLORS,
   UNCATEGORIZED_LABEL,
@@ -18,6 +18,7 @@ import {
 } from '../groups/types.ts'
 import type { GroupsBrowserProps } from '../ui/contract.ts'
 import { IconPicker, iconLabel } from '../icons/IconPicker.tsx'
+import { LineGlyph } from '../icons/group-icons-line.tsx'
 import { FolderPicker } from '../directories/FolderPicker.tsx'
 import type { WorkspaceGroupsKey } from '../ui/locales.ts'
 import { CategoryGlyph } from '../sidebar/rows.tsx'
@@ -34,6 +35,12 @@ const VIEW_LABEL_KEYS: Record<ConfigView, WorkspaceGroupsKey> = {
   category: 'config.tab.category',
   workspace: 'config.tab.workspace',
   settings: 'config.tab.settings',
+}
+
+const VIEW_ICONS = {
+  category: <LineGlyph icon="tag" />,
+  workspace: <IconFolderOpenOutlineMedium />,
+  settings: <IconSlidersTwoOutlineMedium />,
 }
 
 /** Palette id → dictionary key (same labels as the appearance dialog). */
@@ -235,6 +242,7 @@ export function ConfigPage(props: ConfigPageProps) {
               className={`wgConfigTab${view === entry ? ' wgConfigTabActive' : ''}`}
               onClick={() => { onViewChange(entry) }}
             >
+              <span className="wgConfigTabIcon" aria-hidden="true">{VIEW_ICONS[entry]}</span>
               {t(VIEW_LABEL_KEYS[entry])}
             </button>
           ))}
@@ -266,7 +274,7 @@ export function ConfigPage(props: ConfigPageProps) {
               <span className="wgConfigLabelHint">{t('config.cat.iconHint')}</span>
             </div>
             <button type="button" className="wgConfigPick" onClick={() => { setPickerOpen(true) }}>
-              <span className="wgCategoryIcon wgConfigTile" data-wg-color={color}>
+              <span className="wgCategoryIcon" data-wg-color={color}>
                 <CategoryGlyph icon={icon === '' ? undefined : icon} fallback={<IconFolderCloseMedium />} />
               </span>
               <span className="wgConfigPickLabel">{iconLabel(icon, t)}</span>
@@ -303,7 +311,7 @@ export function ConfigPage(props: ConfigPageProps) {
           </div>
           <div className="wgConfigFoot">
             <span className="wgConfigPreview" data-wg-color={color} aria-label={t('config.cat.preview')}>
-              <span className="wgCategoryIcon wgConfigTile">
+              <span className="wgCategoryIcon">
                 <CategoryGlyph icon={icon === '' ? undefined : icon} fallback={<IconFolderCloseMedium />} />
               </span>
               <span className="wgCategoryLabel">{nameTrimmed === '' ? t('config.cat.previewEmpty') : nameTrimmed}</span>
@@ -319,8 +327,8 @@ export function ConfigPage(props: ConfigPageProps) {
             <div className="wgConfigLabel">{t('config.cat.existing')}</div>
             {categories.length === 0 && <div className="wgEmpty">{t('config.cat.empty')}</div>}
             {categories.map(item => (
-              <div key={item.key} className="wgConfigRow">
-                <span className="wgCategoryIcon wgConfigTile" data-wg-color={item.appearance?.color}>
+              <div key={item.key} className="wgConfigRow" data-wg-color={item.appearance?.color}>
+                <span className="wgCategoryIcon">
                   <CategoryGlyph icon={item.appearance?.icon} fallback={<IconFolderCloseMedium />} />
                 </span>
                 <span className="wgCategoryLabel">{item.label}</span>
