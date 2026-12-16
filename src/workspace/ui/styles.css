@@ -1394,27 +1394,13 @@
   border-color:var(--dsw-accent,#4a90d9);
 }
 
+/* The default ("no colour") swatch: a neutral fill with a slightly deeper
+   border + shadow so it still reads as a selectable chip on light surfaces
+   without a glyph (the old diagonal slash looked like a stray mark). */
 .wgSwatchDefault {
   background:var(--dsw-bg-hover,#7f7f7f1f);
-}
-
-/* The default ("no colour") swatch carries a diagonal slash so it cannot be
-   mistaken for an unset input. */
-.wgSwatchDefault::before {
-  content:'';
-  position:absolute;
-  left:50%;
-  top:50%;
-  width:14px;
-  height:1.5px;
-  border-radius:1px;
-  background:var(--dsw-fg-3,#81858c);
-  transform:translate(-50%,-50%) rotate(45deg);
-  pointer-events:none;
-}
-
-.wgSwatchDefault.wgSwatchActive::before {
-  display:none;
+  border-color:var(--dsw-alias-border-l3,#7f7f7f66);
+  box-shadow:inset 0 1px 2px rgba(16,24,40,.08), 0 1px 2px rgba(16,24,40,.12);
 }
 
 /* One height-capped scroller for every icon section (common presets, the four
@@ -2213,6 +2199,8 @@
 
 .wgConfigView .wgSwatchDefault {
   background:var(--dsw-bg-1,#fff);
+  border-color:var(--dsw-alias-border-l3,#7f7f7f66);
+  box-shadow:inset 0 1px 2px rgba(16,24,40,.08), 0 1px 2px rgba(16,24,40,.14);
 }
 
 .wgConfigPick {
