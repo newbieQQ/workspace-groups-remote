@@ -1,4 +1,4 @@
-import { type GroupColor } from '../groups/types.ts';
+import { type GroupColorValue } from '../groups/types.ts';
 import type { GroupsBrowserProps } from '../ui/contract.ts';
 type Translate = GroupsBrowserProps['t'];
 /** Bilingual name of a stored icon value (preset id or emoji glyph). */
@@ -13,7 +13,7 @@ export interface IconPickerProps {
     /** Apply the draft ('' = default folder icon). */
     onConfirm: (icon: string) => void;
     /** Colour of the category being edited; tints the footer preview tile. */
-    color?: GroupColor | undefined;
+    color?: GroupColorValue | undefined;
     /** Dictionary accessor (workspaceGroups namespace). */
     t: Translate;
 }

@@ -161,6 +161,7 @@ export type WorkspaceGroupsKey =
   | 'color.purple'
   | 'color.pink'
   | 'color.gray'
+  | 'color.custom'
   | 'section.topLevel'
   | 'section.defaultWorkspace'
   | 'manual.saveError'
@@ -446,6 +447,7 @@ export const zh: WorkspaceGroupsDict = {
   'color.purple': '紫色',
   'color.pink': '粉色',
   'color.gray': '灰色',
+  'color.custom': '自定义颜色',
   'section.topLevel': '顶层项目',
   'section.defaultWorkspace': '默认工作区',
   'manual.saveError': '分组变更保存失败',
@@ -730,6 +732,7 @@ export const en: WorkspaceGroupsDict = {
   'color.purple': 'Purple',
   'color.pink': 'Pink',
   'color.gray': 'Gray',
+  'color.custom': 'Custom color',
   'section.topLevel': 'Top-level projects',
   'section.defaultWorkspace': 'Default workspace',
   'manual.saveError': 'Could not save group changes',

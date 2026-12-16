@@ -17,8 +17,9 @@ import {
   GROUP_COLORS,
   TOP_LEVEL_ORDER_KEY,
   UNCATEGORIZED_LABEL,
+  isGroupColorValue,
+  normalizeGroupColorValue,
   type CategoryAppearance,
-  type GroupColor,
   type ManualGroups,
 } from './types.ts'
 
@@ -150,11 +151,6 @@ export function parseManualGroups(raw: unknown): ManualGroups {
 /** Preset icon ids are lowercase kebab-case; anything else must be a short glyph. */
 const ICON_PATTERN = /^(?:[a-z][a-z0-9-]{0,23}|[^\s\u0000-\u001f\u007f]{1,4})$/u
 
-/** Narrow an unknown value to a palette id from the shared whitelist. */
-function isGroupColor(value: unknown): value is GroupColor {
-  return GROUP_COLORS.some(color => color === value)
-}
-
 /**
  * Parse one appearance entry. Unknown sub-keys are dropped; an entry that ends
  * up empty is dropped entirely (returns undefined) so the file stays minimal.
@@ -167,12 +163,12 @@ function parseAppearance(value: unknown, key: string): CategoryAppearance | unde
   const source = value as Record<string, unknown>
   const appearance: CategoryAppearance = {}
   if (source.color !== undefined) {
-    if (!isGroupColor(source.color)) {
+    if (!isGroupColorValue(source.color)) {
       throw new Error(
-        `workspace-groups.manual.json: ${field}.color must be one of: ${GROUP_COLORS.join(', ')}`,
+        `workspace-groups.manual.json: ${field}.color must be one of: ${GROUP_COLORS.join(', ')} or a #rrggbb hex colour`,
       )
     }
-    appearance.color = source.color
+    appearance.color = normalizeGroupColorValue(source.color)
   }
   if (source.icon !== undefined) {
     const icon = typeof source.icon === 'string' ? source.icon.trim() : ''

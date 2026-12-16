@@ -25,6 +25,23 @@ export interface GroupCategory {
 export type GroupColor = 'red' | 'orange' | 'amber' | 'green' | 'teal' | 'blue' | 'indigo' | 'purple' | 'pink' | 'gray';
 /** Whitelist shared by the host write-validation and the client picker. */
 export declare const GROUP_COLORS: readonly GroupColor[];
+/** Custom accent colour: 6-digit hex (`#rrggbb`), stored lowercase. */
+export type CustomGroupColor = `#${string}`;
+/** Any stored group accent: a palette id or a custom hex colour. */
+export type GroupColorValue = GroupColor | CustomGroupColor;
+/** Seed shown by the custom-colour picker before the first custom pick. */
+export declare const DEFAULT_CUSTOM_GROUP_COLOR = "#4a90d9";
+/** True when `value` is a custom 6-digit hex accent (`#rrggbb`). */
+export declare function isCustomGroupColor(value: unknown): value is CustomGroupColor;
+/** True for a palette id or a custom hex accent (shared host write validation). */
+export declare function isGroupColorValue(value: unknown): value is GroupColorValue;
+/** Lowercase custom hex accents so persisted values compare stably. */
+export declare function normalizeGroupColorValue(value: GroupColorValue): GroupColorValue;
+/**
+ * Inline style that feeds a custom hex accent into the shared `--wg-group-tint`
+ * slot. Palette ids return undefined — their tint lives in styles.css.
+ */
+export declare function groupColorStyle(value: GroupColorValue | undefined): Record<string, string> | undefined;
 /**
  * The original 50 Host presets (rendered from
  * `@deepseek-ai/dsh-client-ui-primitives`). Their order is frozen: saved
@@ -63,8 +80,8 @@ export type GroupIconId = (typeof GROUP_ICON_IDS)[number];
  * a bare `color?: GroupColor` would reject `{ color: undefined }`.
  */
 export interface CategoryAppearance {
-    /** Palette id; the CSS palette lives in styles.css `[data-wg-color]`. */
-    color?: GroupColor | undefined;
+    /** Palette id or custom `#rrggbb` hex; the CSS palette lives in styles.css `[data-wg-color]`. */
+    color?: GroupColorValue | undefined;
     /** `GroupIconId` preset id, or a short glyph (1–4 Unicode code points, emoji/latin). */
     icon?: string | undefined;
     /** Pinned groups sort before unpinned ones (within the manual order). */

@@ -8,7 +8,7 @@
  * workspace rows, standing for their containing category) are drop targets.
  * The payload is a custom dataTransfer type so only in-plugin drags land.
  */
-import { useEffect, useRef, useState, type AnimationEvent, type DragEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type AnimationEvent, type CSSProperties, type DragEvent, type ReactNode } from 'react'
 import {
   IconNewChatOutlineMedium,
   IconSearchOutlineMedium,
@@ -120,7 +120,7 @@ import type { WorkspaceGroupsKey } from '../ui/locales.ts'
 import { SessionFlower } from './FlowerBranch.tsx'
 import { scienceIconNodes, type ScienceIconId } from '../icons/group-icons-science.tsx'
 import { lineIconNodes } from '../icons/group-icons-line.tsx'
-import type { GroupIconId, LineIconId } from '../groups/types.ts'
+import { groupColorStyle, type GroupIconId, type LineIconId } from '../groups/types.ts'
 import type { CategoryNode, FolderNode, SessionNode, WorkspaceGroupNode } from './tree.ts'
 
 type T = TranslateNS<'workspaceGroups'>
@@ -361,6 +361,7 @@ export function CategoryRow({ node, t, onToggle, onAddWorkspace, addingWorkspace
       aria-label={pinned ? `${t('section.workspaces')} · ${t('group.pinned')}` : t('section.workspaces')}
       data-wg-category={node.key}
       data-wg-color={node.appearance?.color}
+      style={groupColorStyle(node.appearance?.color) as CSSProperties | undefined}
       /* Flower-branch hooks: a category row starts a group, so the stem kinks
          here. Deliberately NOT marked active even when it contains the open
          session — the session row below it carries that marker, and only one

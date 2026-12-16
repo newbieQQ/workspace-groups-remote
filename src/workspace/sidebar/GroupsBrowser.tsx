@@ -14,7 +14,7 @@
  * (rule-group rename/delete ride the overlay `renamed`/`hidden` maps).
  */
 import { HistoryRows } from '../history/HistoryRows.tsx'
-import { useEffect, useMemo, useRef, useState, type DragEvent, type ReactElement } from 'react'
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type ReactElement } from 'react'
 import {
   Button,
   IconCloseFillMedium,
@@ -40,12 +40,17 @@ import {
   takenCategoryNames,
 } from '../groups/matcher.ts'
 import {
+  DEFAULT_CUSTOM_GROUP_COLOR,
   GROUP_COLORS,
   GROUP_ICON_IDS,
   TOP_LEVEL_ORDER_KEY,
   UNCATEGORIZED_LABEL,
+  groupColorStyle,
+  isCustomGroupColor,
   type CategoryAppearance,
+  type CustomGroupColor,
   type GroupColor,
+  type GroupColorValue,
   type GroupsConfig,
   type ManualGroups,
 } from '../groups/types.ts'
@@ -1318,6 +1323,10 @@ export function GroupsBrowser({
   // `appearanceTarget` also doubles as the open flag.
   const [appearanceTarget, setAppearanceTarget] = useState<string | null>(null)
   const [appearanceDraft, setAppearanceDraft] = useState<CategoryAppearance>({})
+  /** Value of the native colour input: keeps the last custom pick per session. */
+  const [customColorPick, setCustomColorPick] = useState<string>(DEFAULT_CUSTOM_GROUP_COLOR)
+  /** Latest custom pick not yet persisted (the picker fires live while dragging). */
+  const [pendingCustomColor, setPendingCustomColor] = useState<{ key: string; color: CustomGroupColor } | null>(null)
   const [appearanceError, setAppearanceError] = useState<string | null>(null)
 
   const takenNames = useMemo(() => takenCategoryNames(config, manual), [config, manual])
@@ -1575,13 +1584,25 @@ export function GroupsBrowser({
     }
   }
 
+  /* The native colour picker reports live while dragging. Collapse those
+     events into one pending colour and flush it as soon as no overlay write
+     is in flight, so the last colour picked is never dropped by the
+     manualSaving gate inside updateCategoryAppearance. */
+  useEffect(() => {
+    if (pendingCustomColor === null || manualSaving) return
+    setPendingCustomColor(null)
+    void updateCategoryAppearance(pendingCustomColor.key, { color: pendingCustomColor.color })
+    // updateCategoryAppearance closes over current manual/manualSaving, both listed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pendingCustomColor, manualSaving, manual])
+
   /** Pin/unpin a group (pinned groups render above the normal order). */
   const toggleCategoryPinned = async (key: string): Promise<void> => {
     await updateCategoryAppearance(key, { pinned: !isCategoryPinned(manual, key) })
   }
 
   /** Config page: create a group with its colour / icon in the same write. */
-  const createCategory = async (input: { name: string; color?: GroupColor | undefined; icon?: string | undefined }): Promise<void> => {
+  const createCategory = async (input: { name: string; color?: GroupColorValue | undefined; icon?: string | undefined }): Promise<void> => {
     if (manualSaving) return
     const name = input.name.trim()
     if (name === '' || name === UNCATEGORIZED_LABEL || takenNames.has(name)) return
@@ -1660,6 +1681,12 @@ export function GroupsBrowser({
   const appearanceCurrent: CategoryAppearance = appearanceTarget === null
     ? {}
     : (manual.appearance[appearanceTarget] ?? {})
+  /** Colour shown in the dialog: an unsaved picker value wins over the stored one. */
+  const appearanceColor: GroupColorValue | undefined = pendingCustomColor !== null && pendingCustomColor.key === appearanceTarget
+    ? pendingCustomColor.color
+    : appearanceCurrent.color
+  const customColorActive = isCustomGroupColor(appearanceColor)
+  const customColorInput = customColorActive ? appearanceColor : customColorPick
 
   /**
    * Commit the custom-icon text field. Invalid input is blocked locally (the
@@ -2248,15 +2275,15 @@ export function GroupsBrowser({
               <div className="wgSwatchRow" role="group" aria-label={t('group.color')}>
                 <button
                   type="button"
-                  className={`wgSwatch wgSwatchDefault${appearanceCurrent.color === undefined ? ' wgSwatchActive' : ''}`}
-                  aria-pressed={appearanceCurrent.color === undefined}
+                  className={`wgSwatch wgSwatchDefault${appearanceColor === undefined ? ' wgSwatchActive' : ''}`}
+                  aria-pressed={appearanceColor === undefined}
                   aria-label={t('group.colorDefault')}
                   title={t('group.colorDefault')}
                   disabled={manualSaving}
                   onClick={() => { void updateCategoryAppearance(appearanceTarget, { color: undefined }) }}
                 />
                 {GROUP_COLORS.map((color) => {
-                  const active = appearanceCurrent.color === color
+                  const active = appearanceColor === color
                   return (
                     <button
                       key={color}
@@ -2271,6 +2298,25 @@ export function GroupsBrowser({
                     />
                   )
                 })}
+                <label
+                  className={`wgSwatch wgSwatchCustom${customColorActive ? ' wgSwatchActive' : ''}`}
+                  data-wg-color={customColorActive ? appearanceColor : undefined}
+                  style={groupColorStyle(appearanceColor) as CSSProperties | undefined}
+                  title={t('color.custom')}
+                >
+                  <input
+                    type="color"
+                    className="wgSwatchCustomInput"
+                    value={customColorInput}
+                    aria-label={t('color.custom')}
+                    onChange={(e) => {
+                      const next = e.target.value.toLowerCase()
+                      if (!isCustomGroupColor(next)) return
+                      setCustomColorPick(next)
+                      setPendingCustomColor({ key: appearanceTarget, color: next })
+                    }}
+                  />
+                </label>
               </div>
             </div>
             <div className="wgAppearanceSection">

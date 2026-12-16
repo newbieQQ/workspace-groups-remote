@@ -129,6 +129,17 @@ describe('appearance (host parsing)', () => {
     expect(() => parseManualGroups({ appearance: { A: { color: 'chartreuse' } } })).toThrow(/\.color must be one of/)
   })
 
+  it('accepts a custom hex colour and normalizes it to lowercase', () => {
+    const parsed = parseManualGroups({ appearance: { A: { color: '#3A7BD5' } } })
+    expect(parsed.appearance).toEqual({ A: { color: '#3a7bd5' } })
+  })
+
+  it('rejects malformed hex colours', () => {
+    for (const color of ['#3a7bd', '#3a7bd5ff', '3a7bd5', '#3a7bdg', '#']) {
+      expect(() => parseManualGroups({ appearance: { A: { color } } })).toThrow(/\.color must be one of/)
+    }
+  })
+
   it('rejects an illegal icon', () => {
     expect(() => parseManualGroups({ appearance: { A: { icon: 'has space' } } })).toThrow(/icon/)
     expect(() => parseManualGroups({ appearance: { A: { icon: 'a'.repeat(25) } } })).toThrow(/icon/)

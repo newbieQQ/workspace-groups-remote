@@ -10,9 +10,9 @@
  * modal layer stack gives the popup Escape ownership while it is open, so a
  * stray Escape never closes the page underneath.
  */
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import { Button, IconFolderCloseMedium, Modal } from '@deepseek-ai/dsh-client-ui-primitives'
-import { HOST_EXTRA_ICON_IDS, HOST_ICON_IDS, LINE_ICON_IDS, type GroupColor, type GroupIconId } from '../groups/types.ts'
+import { HOST_EXTRA_ICON_IDS, HOST_ICON_IDS, LINE_ICON_IDS, groupColorStyle, type GroupColorValue, type GroupIconId } from '../groups/types.ts'
 import type { GroupsBrowserProps } from '../ui/contract.ts'
 import { GROUP_EMOJI_ICONS, GROUP_ICON_LABELS } from './group-icon-labels.ts'
 import { SCIENCE_ICON_SECTIONS } from './group-icons-science.tsx'
@@ -84,7 +84,7 @@ export interface IconPickerProps {
   /** Apply the draft ('' = default folder icon). */
   onConfirm: (icon: string) => void
   /** Colour of the category being edited; tints the footer preview tile. */
-  color?: GroupColor | undefined
+  color?: GroupColorValue | undefined
   /** Dictionary accessor (workspaceGroups namespace). */
   t: Translate
 }
@@ -122,7 +122,7 @@ export function IconPicker({ open, value, onClose, onConfirm, color, t }: IconPi
       footer={(
         <>
           <span className="wgIconPickerPreview" aria-label={t('iconPicker.preview')}>
-            <span className="wgCategoryIcon" data-wg-color={color}>
+            <span className="wgCategoryIcon" data-wg-color={color} style={groupColorStyle(color) as CSSProperties | undefined}>
               <CategoryGlyph icon={draft === '' ? undefined : draft} fallback={<IconFolderCloseMedium />} />
             </span>
             <span className="wgIconPickerPreviewLabel">{iconLabel(draft, t)}</span>

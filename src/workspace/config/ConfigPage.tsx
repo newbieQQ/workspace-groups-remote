@@ -8,13 +8,17 @@
  * dialogs), and the settings view renders the remote-ssh settings section the
  * merged client entry published through `settings-bridge`.
  */
-import { useState } from 'react'
+import { useState, type CSSProperties } from 'react'
 import { Button, IconFolderCloseMedium, IconFolderOpenOutlineMedium, IconLinkOutlineMedium, IconSlidersTwoOutlineMedium, Modal } from '@deepseek-ai/dsh-client-ui-primitives'
 import {
+  DEFAULT_CUSTOM_GROUP_COLOR,
   GROUP_COLORS,
   UNCATEGORIZED_LABEL,
+  groupColorStyle,
+  isCustomGroupColor,
   type CategoryAppearance,
   type GroupColor,
+  type GroupColorValue,
 } from '../groups/types.ts'
 import type { GroupsBrowserProps } from '../ui/contract.ts'
 import { IconPicker, iconLabel } from '../icons/IconPicker.tsx'
@@ -104,7 +108,7 @@ export interface ConfigPageProps {
   /** An overlay write is in flight. */
   busy: boolean
   /** Create a category with its first appearance; rejects with a readable reason. */
-  onCreateCategory: (input: { name: string; color?: GroupColor | undefined; icon?: string | undefined }) => Promise<void>
+  onCreateCategory: (input: { name: string; color?: GroupColorValue | undefined; icon?: string | undefined }) => Promise<void>
   /**
    * Create a workspace with the given title in `path`; rejects with a readable reason.
    * With `gitUrl` set, `path` is the parent folder: the repository is cloned into
@@ -130,7 +134,8 @@ export function ConfigPage(props: ConfigPageProps) {
 
   // ---- add category ---------------------------------------------------------
   const [name, setName] = useState('')
-  const [color, setColor] = useState<GroupColor | undefined>(undefined)
+  const [color, setColor] = useState<GroupColorValue | undefined>(undefined)
+  const [customColorPick, setCustomColorPick] = useState<string>(DEFAULT_CUSTOM_GROUP_COLOR)
   const [icon, setIcon] = useState('')
   const [catError, setCatError] = useState<string | null>(null)
   const [catBusy, setCatBusy] = useState(false)
@@ -151,6 +156,8 @@ export function ConfigPage(props: ConfigPageProps) {
       ? t('group.nameReserved')
       : takenNames.has(nameTrimmed) ? t('group.nameDuplicate') : null
   const catBlocked = busy || catBusy || nameTrimmed === '' || nameIssue !== null
+  const customColorActive = isCustomGroupColor(color)
+  const customColorInput = customColorActive ? color : customColorPick
 
   const wsNameTrimmed = wsName.trim()
   const wsGitTrimmed = wsGit.trim()
@@ -274,7 +281,7 @@ export function ConfigPage(props: ConfigPageProps) {
               <span className="wgConfigLabelHint">{t('config.cat.iconHint')}</span>
             </div>
             <button type="button" className="wgConfigPick" onClick={() => { setPickerOpen(true) }}>
-              <span className="wgCategoryIcon" data-wg-color={color}>
+              <span className="wgCategoryIcon" data-wg-color={color} style={groupColorStyle(color) as CSSProperties | undefined}>
                 <CategoryGlyph icon={icon === '' ? undefined : icon} fallback={<IconFolderCloseMedium />} />
               </span>
               <span className="wgConfigPickLabel">{iconLabel(icon, t)}</span>
@@ -307,10 +314,29 @@ export function ConfigPage(props: ConfigPageProps) {
                   onClick={() => { setColor(entry) }}
                 />
               ))}
+              <label
+                className={`wgSwatch wgSwatchCustom${customColorActive ? ' wgSwatchActive' : ''}`}
+                data-wg-color={customColorActive ? color : undefined}
+                style={groupColorStyle(color) as CSSProperties | undefined}
+                title={t('color.custom')}
+              >
+                <input
+                  type="color"
+                  className="wgSwatchCustomInput"
+                  value={customColorInput}
+                  aria-label={t('color.custom')}
+                  onChange={(e) => {
+                    const next = e.target.value.toLowerCase()
+                    if (!isCustomGroupColor(next)) return
+                    setCustomColorPick(next)
+                    setColor(next)
+                  }}
+                />
+              </label>
             </div>
           </div>
           <div className="wgConfigFoot">
-            <span className="wgConfigPreview" data-wg-color={color} aria-label={t('config.cat.preview')}>
+            <span className="wgConfigPreview" data-wg-color={color} style={groupColorStyle(color) as CSSProperties | undefined} aria-label={t('config.cat.preview')}>
               <span className="wgCategoryIcon">
                 <CategoryGlyph icon={icon === '' ? undefined : icon} fallback={<IconFolderCloseMedium />} />
               </span>
@@ -327,7 +353,7 @@ export function ConfigPage(props: ConfigPageProps) {
             <div className="wgConfigLabel">{t('config.cat.existing')}</div>
             {categories.length === 0 && <div className="wgEmpty">{t('config.cat.empty')}</div>}
             {categories.map(item => (
-              <div key={item.key} className="wgConfigRow" data-wg-color={item.appearance?.color}>
+              <div key={item.key} className="wgConfigRow" data-wg-color={item.appearance?.color} style={groupColorStyle(item.appearance?.color) as CSSProperties | undefined}>
                 <span className="wgCategoryIcon">
                   <CategoryGlyph icon={item.appearance?.icon} fallback={<IconFolderCloseMedium />} />
                 </span>

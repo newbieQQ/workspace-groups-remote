@@ -1,4 +1,4 @@
-import { type CategoryAppearance, type GroupColor } from '../groups/types.ts';
+import { type CategoryAppearance, type GroupColorValue } from '../groups/types.ts';
 import type { GroupsBrowserProps } from '../ui/contract.ts';
 type Translate = GroupsBrowserProps['t'];
 /** The three views, in tab order. */
@@ -36,7 +36,7 @@ export interface ConfigPageProps {
     /** Create a category with its first appearance; rejects with a readable reason. */
     onCreateCategory: (input: {
         name: string;
-        color?: GroupColor | undefined;
+        color?: GroupColorValue | undefined;
         icon?: string | undefined;
     }) => Promise<void>;
     /**

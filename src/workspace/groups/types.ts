@@ -35,6 +35,40 @@ export const GROUP_COLORS: readonly GroupColor[] = [
   'blue', 'indigo', 'purple', 'pink', 'gray',
 ]
 
+/** Custom accent colour: 6-digit hex (`#rrggbb`), stored lowercase. */
+export type CustomGroupColor = `#${string}`
+
+/** Any stored group accent: a palette id or a custom hex colour. */
+export type GroupColorValue = GroupColor | CustomGroupColor
+
+const CUSTOM_COLOR_PATTERN = /^#[0-9a-f]{6}$/i
+
+/** Seed shown by the custom-colour picker before the first custom pick. */
+export const DEFAULT_CUSTOM_GROUP_COLOR = '#4a90d9'
+
+/** True when `value` is a custom 6-digit hex accent (`#rrggbb`). */
+export function isCustomGroupColor(value: unknown): value is CustomGroupColor {
+  return typeof value === 'string' && CUSTOM_COLOR_PATTERN.test(value)
+}
+
+/** True for a palette id or a custom hex accent (shared host write validation). */
+export function isGroupColorValue(value: unknown): value is GroupColorValue {
+  return GROUP_COLORS.some(color => color === value) || isCustomGroupColor(value)
+}
+
+/** Lowercase custom hex accents so persisted values compare stably. */
+export function normalizeGroupColorValue(value: GroupColorValue): GroupColorValue {
+  return isCustomGroupColor(value) ? (value.toLowerCase() as CustomGroupColor) : value
+}
+
+/**
+ * Inline style that feeds a custom hex accent into the shared `--wg-group-tint`
+ * slot. Palette ids return undefined — their tint lives in styles.css.
+ */
+export function groupColorStyle(value: GroupColorValue | undefined): Record<string, string> | undefined {
+  return isCustomGroupColor(value) ? { '--wg-group-tint': value.toLowerCase() } : undefined
+}
+
 /**
  * The original 50 Host presets (rendered from
  * `@deepseek-ai/dsh-client-ui-primitives`). Their order is frozen: saved
@@ -117,8 +151,8 @@ export type GroupIconId = (typeof GROUP_ICON_IDS)[number]
  * a bare `color?: GroupColor` would reject `{ color: undefined }`.
  */
 export interface CategoryAppearance {
-  /** Palette id; the CSS palette lives in styles.css `[data-wg-color]`. */
-  color?: GroupColor | undefined
+  /** Palette id or custom `#rrggbb` hex; the CSS palette lives in styles.css `[data-wg-color]`. */
+  color?: GroupColorValue | undefined
   /** `GroupIconId` preset id, or a short glyph (1–4 Unicode code points, emoji/latin). */
   icon?: string | undefined
   /** Pinned groups sort before unpinned ones (within the manual order). */
