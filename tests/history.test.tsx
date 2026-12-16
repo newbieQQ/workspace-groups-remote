@@ -9,16 +9,16 @@ import { zh } from '../src/workspace/ui/locales.ts'
 const day = 86400000
 const now = 100 * day
 const row = (id: string, age: number, extra = {}) => ({ id, updatedAt: now - age, ...extra }) as SessionNode
-it('shows all sessions updated within seven days even above five', () => {
-  const rows = Array.from({ length: 12 }, (_, i) => row(String(i), 7 * day))
+it('shows all sessions updated within three days even above five', () => {
+  const rows = Array.from({ length: 12 }, (_, i) => row(String(i), 3 * day))
   expect(recentSessions(rows, undefined, now)).toEqual(rows)
 })
 it('includes the exact cutoff and keeps actionable sessions visible', () => {
-  const fresh = [1,2,3,4,5].map(n => row(String(n), n*day))
-  const rows = [...fresh, row('a', 7*day), row('old', 7*day+1), row('active', 9*day), row('run', 8*day, {running:true}), row('ask', 8*day, {pendingInteraction:'question'}), row('child', 8*day, {runningSubagentCount:1})]
-  expect(recentSessions(rows, 'active', now).map(x => x.id)).toEqual(['1','2','3','4','5','a','active','run','ask','child'])
+  const fresh = [0.1,0.2,0.3,0.4,0.5].map(n => row(String(n), n*day))
+  const rows = [...fresh, row('a', 3*day), row('old', 3*day+1), row('active', 9*day), row('run', 8*day, {running:true}), row('ask', 8*day, {pendingInteraction:'question'}), row('child', 8*day, {runningSubagentCount:1})]
+  expect(recentSessions(rows, 'active', now).map(x => x.id)).toEqual(['0.1','0.2','0.3','0.4','0.5','a','active','run','ask','child'])
 })
-it('keeps up to five regardless of age and fills short weeks by activity', () => {
+it('keeps up to five regardless of age and fills short windows by activity', () => {
   const rows = [30, 9, 2, 12, 1, 8, 10].map(n => row(String(n), n*day))
   for (const size of [0, 3, 5]) expect(recentSessions(rows.slice(0,size), undefined, now)).toEqual(rows.slice(0,size))
   expect(recentSessions(rows, undefined, now).map(r => r.id)).toEqual(['9','2','1','8','10'])
@@ -28,7 +28,7 @@ it('expands each folder independently, restores order, and hides empty toggles',
   const el = document.createElement('div')
   const root = createRoot(el)
   const render = (age: number) => act(() => root.render(<>
-    {['A','B'].map(id => <HistoryRows key={id} current={undefined} now={now} rows={[row(id, age*day), ...[1,2,3,4,5].map(n => row(id+n,n*day))]} t={k => zh[k]}>
+    {['A','B'].map(id => <HistoryRows key={id} current={undefined} now={now} rows={[row(id, age*day), ...[0.1,0.2,0.3,0.4,0.5].map((age, i) => row(id + String(i + 1), age*day))]} t={k => zh[k]}>
       {r => <span key={r.id} data-id={r.id}>{r.id}</span>}
     </HistoryRows>)}
   </>))
@@ -45,7 +45,7 @@ it('expands each folder independently, restores order, and hides empty toggles',
     expect(el.querySelector('button')?.textContent).toBe('收起')
     click()
     expect(ids()).toEqual(shown)
-    render(7)
+    render(3)
     expect(el.querySelector('button')).toBeNull()
     expect(ids()).toHaveLength(12)
   } finally { act(() => root.unmount()) }

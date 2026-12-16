@@ -1,6 +1,6 @@
 import type { SessionNode } from '../sidebar/tree.ts'
 
-const HISTORY_WINDOW_MS = 7 * 86400000
+const HISTORY_WINDOW_MS = 3 * 86400000
 
 export function recentSessions(rows: readonly SessionNode[], current: string | undefined, now: number) {
   if (rows.length <= 5) return rows
