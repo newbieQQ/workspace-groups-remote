@@ -1361,6 +1361,7 @@
   width:20px;
   height:20px;
   border-radius:5px;
+  box-shadow:inset 0 1px 2px rgba(16,24,40,.08), 0 1px 2px rgba(16,24,40,.12);
   padding:0;
   position:relative;
   display:inline-flex;
@@ -1395,12 +1396,12 @@
 }
 
 /* The default ("no colour") swatch: a neutral fill with a slightly deeper
-   border + shadow so it still reads as a selectable chip on light surfaces
-   without a glyph (the old diagonal slash looked like a stray mark). */
+   border so it still reads as a selectable chip on light surfaces without a
+   glyph (the old diagonal slash looked like a stray mark). The inset + drop
+   shadow is shared by every .wgSwatch so all chips have the same depth. */
 .wgSwatchDefault {
   background:var(--dsw-bg-hover,#7f7f7f1f);
   border-color:var(--dsw-alias-border-l3,#7f7f7f66);
-  box-shadow:inset 0 1px 2px rgba(16,24,40,.08), 0 1px 2px rgba(16,24,40,.12);
 }
 
 /* Custom-colour swatch: a rainbow chip with a transparent native colour input
@@ -2229,12 +2230,12 @@
 /* Round swatches and a white default swatch, as in the mock. */
 .wgConfigView .wgSwatch {
   border-radius:50%;
+  box-shadow:inset 0 1px 2px rgba(16,24,40,.08), 0 1px 2px rgba(16,24,40,.14);
 }
 
 .wgConfigView .wgSwatchDefault {
   background:var(--dsw-bg-1,#fff);
   border-color:var(--dsw-alias-border-l3,#7f7f7f66);
-  box-shadow:inset 0 1px 2px rgba(16,24,40,.08), 0 1px 2px rgba(16,24,40,.14);
 }
 
 .wgConfigPick {
