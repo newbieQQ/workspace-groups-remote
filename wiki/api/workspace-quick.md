@@ -125,3 +125,9 @@ export declare function activeWorkspaceId(workspaces: readonly WorkspaceView[], 
  */
 export declare function filterWorkspaces(workspaces: readonly WorkspaceView[], query: string, categoryLabelOf?: (workspace: WorkspaceView) => string | undefined, limit?: number): WorkspaceView[];
 ````
+
+## useQuickSwitch
+
+````ts
+export declare function useQuickSwitch(): readonly [boolean, import("react").Dispatch<import("react").SetStateAction<boolean>>];
+````

@@ -4,10 +4,10 @@ import { joinSubpath } from '../folders/folders.ts'
 import { validateFolderName } from '../directories/name.ts'
 
 /** https://, ssh:// or scp-style Git remote that carries an owner/repo path. */
-const GIT_URL_SHAPE = /^(?:https?:\/\/|ssh:\/\/|git@)[^\s]+\/[^\s]+$/i
+export const GIT_URL_SHAPE = /^(?:https?:\/\/|ssh:\/\/|git@)[^\s]+\/[^\s]+$/i
 
 /** Last path segment of a Git remote, without the `.git` suffix. */
-function gitRepoName(url: string): string {
+export function gitRepoName(url: string): string {
   const base = url.trim().split(/[?#]/u)[0] ?? ''
   return base.replace(/\/+$/u, '').replace(/\.git$/iu, '').split(/[/:]/u).pop() ?? ''
 }

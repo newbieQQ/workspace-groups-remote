@@ -1,0 +1,471 @@
+@@ -1254,4 +1254,6 @@ const GIT_STATUS_CACHE_TTL_MS = 5000;
+ const GIT_STATUS_CACHE_MAX = 16;
+ const gitStatusCache = new Map();
++// Per-profile Git discovery cache.
++const gitDiscoveryCache = new Map();
+
+ function profileKey(p) {
+@@ -1303,4 +1305,35 @@ function readCachePut(key, entry, max) {
+ }
+
++/**
++ * 媒体/预览**字节** LRU（`/sidebar/file` 专用，性能 2.4.48）：
++ * 同一张图/PDF 重复打开、编辑器重渲染、浏览器重新校验时 0 RTT 直接回字节。
++ * epoch 感知（任何写/删/移/exec/git → 立即失效）；只缓存 ≤8MiB 的条目，总量 ≤64MiB。
++ */
++const BYTES_CACHE_TTL_MS = 30000;
++const BYTES_CACHE_MAX = 48;
++const BYTES_CACHE_MAX_ENTRY_BYTES = 8 * 1024 * 1024;
++const BYTES_CACHE_TOTAL_BYTES = 64 * 1024 * 1024;
++const bytesCache = new Map();
++function bytesCacheKey(pk, remotePath) { return pk + "|" + normalizeCachePath(remotePath); }
++function bytesCacheGet(pk, remotePath) { return lruGet(bytesCache, bytesCacheKey(pk, remotePath)); }
++function bytesCachePut(pk, remotePath, entry) {
++  if (!entry || !entry.buffer || entry.buffer.length > BYTES_CACHE_MAX_ENTRY_BYTES) return;
++  entry.bytes = entry.buffer.length;
++  lruPut(bytesCache, bytesCacheKey(pk, remotePath), entry, BYTES_CACHE_MAX);
++  let total = 0;
++  for (const v of bytesCache.values()) total += v.bytes || 0;
++  while (total > BYTES_CACHE_TOTAL_BYTES && bytesCache.size > 1) {
++    const oldest = bytesCache.keys().next().value;
++    total -= bytesCache.get(oldest).bytes || 0;
++    bytesCache.delete(oldest);
++  }
++}
++function bytesCacheDrop(pk, remotePath, subtree) {
++  const target = bytesCacheKey(pk, remotePath);
++  for (const k of Array.from(bytesCache.keys())) {
++    if (k === target || (subtree && k.startsWith(target + "/"))) bytesCache.delete(k);
++  }
++}
++
+ function normalizeCachePath(path) {
+   let s = String(path || "");
+@@ -1704,4 +1737,6 @@ function invalidateRemoteCaches(p, path, opts) {
+   invalidateTreeCache(pk, target, opts);
+   invalidateTreeCache(pk, posixDirname(target), { subtree: false });
++  // 媒体字节缓存同步失效（/sidebar/file 的 0 RTT 命中必须和写/删/移同一代）
++  bytesCacheDrop(pk, target, !!(opts && opts.subtree));
+ }
+
+@@ -1709,4 +1744,7 @@ function invalidateRemoteCaches(p, path, opts) {
+ function clearCachesForProfile(p) {
+   const pk = profileKey(p);
++  for (const map of [bytesCache, gitDiscoveryCache]) {
++    for (const k of map.keys()) if (k.startsWith(pk + "|")) map.delete(k);
++  }
+   cacheEpochs.set(pk, cacheEpoch(pk) + 1);
+   for (const k of Array.from(readCache.keys())) { if (k.startsWith(pk + "|")) readCache.delete(k); }
+@@ -1797,4 +1835,19 @@ function buildReadPageCommand(path, offset, pageBytes) {
+ }
+
++/**
++ * 媒体/预览**整文件**读取命令（`/sidebar/file` 专用，性能 2.4.48）：
++ * **一次往返**同时拿 size/mtime 与 base64 内容。旧实现是 stat、base64 两条命令 → 2 个 RTT
++ * （本机实测热路径 190ms → 84ms，RTT≈70ms）。超过 limit 时用 ERR 帧拒绝，绝不把大文件 base64 进内存。
++ */
++function buildFetchBytesCommand(path, limitBytes) {
++  const limit = Math.max(1, Math.floor(limitBytes || MAX_BYTES));
++  const cmd = "f=" + shellQuotePath(path) +
++    "; if [ -f \"$f\" ] && st=$(stat -Lc'%s %Y' -- \"$f\" 2>&1); then IFS=' ' read -r sz mt <<< \"$st\"; " +
++    // 先判超限：超限时**只**输出 ERR 帧（否则 size 帧在前、ERR 在后，解析端看到的是"看似成功"）
++    "if [ \"$sz\" -gt " + limit + " ] 2>/dev/null; then printf '" + DSH_ST_MARK + "ERR:file too large (%s bytes)\\n' \"$sz\"; " +
++    "else printf '" + DSH_ST_MARK + "%s:%s\\n' \"$sz\" \"$mt\"; base64 -w0 -- \"$f\"; fi; " +
++    "else printf '" + DSH_ST_MARK + "ERR:%s\\n' \"$(printf '%s' \"$st\" | tr '\\r\\n' '  ' | cut -c1-200)\"; false; fi";
++  return cmd;
++}
+ function decodeBase64Text(b64) {
+   const bytes = new Uint8Array(Buffer.from(String(b64).trim(), "base64"));
+@@ -5664,6 +5717,15 @@ function apply(ctx, config) {
+     const mc = String(mirrorCwd).replace(/\\/g, "/");
+     rel = rel.replace(/\\/g, "/");
+-    if (rel.toLowerCase().startsWith(mc.toLowerCase())) {
+-      rel = rel.slice(mc.length);
++    const mirror = mc.replace(/\/+$/, "");
++    const win = /^[A-Za-z]:\//.test(mirror) || mirror.startsWith("//");
++    const key = win ? rel.toLowerCase() : rel;
++    const prefix = win ? mirror.toLowerCase() : mirror;
++    if (key === prefix || key.startsWith(prefix + "/")) {
++      rel = rel.slice(mirror.length);
++    } else if (rel.startsWith("/") && !rel.startsWith("//")) {
++      // Accept absolute paths from the remote tree only inside this workspace.
++      const base = String(remoteBase).replace(/\/+$/, "");
++      if (rel !== base && !rel.startsWith(base + "/")) throw new Error("remote path escapes the workspace root: " + localPath);
++      rel = rel.slice(base.length);
+     } else {
+       // 不在镜像目录下：剥掉可能的前导斜杠与盘符，按相对路径处理（此前会静默拼出错误路径）。
+@@ -5720,8 +5782,9 @@ function apply(ctx, config) {
+    */
+   function sidebarEntriesFrom(remoteEntries, localCwd) {
++    const posix = String(localCwd).replace(/\\/g, "/");
+     const entries = (remoteEntries || []).map(function (e) {
+       return {
+         name: e.name,
+-        path: join(localCwd, e.name),
++        path: /^\/(?!\/)/.test(posix) ? posix.replace(/\/+$/, "") + "/" + e.name : join(localCwd, e.name),
+         isDir: e.type === "directory",
+         isSymlink: false,
+@@ -6518,5 +6581,40 @@ function apply(ctx, config) {
+   // 0.28.2 再新增 git.history（提交图超分支上限时的分页历史兜底）—— 同上，必须接管（见 CHANGELOG 2.4.42）。
+   // 未注册的只剩纯模型类端点（git.models / git.suggest-message / git.commit-model）——它们不碰仓库路径。
+-  const GIT_METHODS = ["status", "diff", "log", "branch", "commit-diff", "show", "stage", "unstage", "commit", "checkout", "discard", "revert", "cherry-pick", "blame", "diff-head", "worktrees", "pull", "push", "graph", "history"];
++  const GIT_METHODS = ["status", "diff", "log", "branch", "commit-diff", "show", "stage", "unstage", "commit", "checkout", "discard", "revert", "cherry-pick", "blame", "diff-head", "worktrees", "pull", "push", "graph", "history", "init", "commit-info"];
++
++  /**
++   * `git show -s --format=%H%x00%P%x00%an%x00%ai%x00%s%x00%D%x00%B` 的输出 →
++   * better-sidebar 0.34.0 `git.commit-info` 的结构（字段名与上游一致，缺一个客户端就渲染不出来）：
++   * `hash`（前 7 位）/ `hashFull` / `parents[]` / `subject` / `author` / `date` / `refs[]` / `message`。
++   * `%D` 里的 `HEAD -> main` 要拆成两个名字（该提交既是 HEAD 也是 main）。
++   */
++  function decorationNamesOf(decoration) {
++    const names = [];
++    for (const entry of String(decoration || "").split(", ")) {
++      const name = entry.trim();
++      if (name === "") continue;
++      const arrow = name.indexOf(" -> ");
++      if (arrow === -1) { names.push(name); continue; }
++      names.push(name.slice(0, arrow), name.slice(arrow + 4));
++    }
++    return names;
++  }
++
++  function parseCommitInfoOutput(raw) {
++    const fields = String(raw || "").replace(/\r?\n$/, "").split("\u0000");
++    const hashFull = fields[0] || "";
++    const parentsRaw = fields[1] || "";
++    return {
++      hash: hashFull.slice(0, 7),
++      hashFull: hashFull,
++      parents: parentsRaw === "" ? [] : parentsRaw.split(" "),
++      subject: fields[4] || "",
++      author: fields[2] || "",
++      date: fields[3] || "",
++      refs: decorationNamesOf(fields[5] || ""),
++      // 提交正文里若真带 NUL，这里按上游的做法原样拼回去（不截断）
++      message: fields.slice(6).join("\u0000")
++    };
++  }
+
+   /** 本机 git 执行（better-sidebar 原行为）：失败抛 {code:'git-error',message}。 */
+@@ -6752,5 +6850,81 @@ function apply(ctx, config) {
+    * 分段用 `@@DSH_GS@@` 标记；status 输出含 NUL，所以先落到远端临时文件再 cat，绝不经 shell 变量。
+    */
+-  async function gitStatusRemote(remote) {
++
++  // ---- 多仓库发现（issue #40：远程工作区根是多仓库父目录时 Git 面板全空）----
++  // 上游 better-sidebar 的「发现」是**宿主侧行为**（discoverRepoRoots：BFS、深度 ≤4、每层 ≤200、
++  // 跳过 . 开头与 node_modules、按 dirent 判 .git；status 返回 repositories，客户端在
++  // repositories.length > 1 时显示仓库选择器，之后每个 git.* 请求都带 repoRoot）。
++  // 远程工作区被本插件接管后这半段不会跑；git 自己也不会从父目录向下找 .git —— 于是面板空。
++  // 这里按同一口径在远端复刻：git.status 的 NOTREPO 分支追加一次扫描（1 个 RTT，不是 N 个）。
++  const GIT_DISCOVERY_MAX_DEPTH = 4;
++  const GIT_DISCOVERY_LIMIT = 200;
++  const GIT_DISCOVERY_TTL_MS = 60000;
++  const GIT_DISCOVERY_CACHE_MAX = 32;
++
++  // Bash arrays keep the scan inside one pooled command, without temporary files.
++  function buildRepoScanCommand(dir) {
++    return [
++      "(",
++      "cd -- " + shellQuotePath(dir) + " || exit 1",
++      "dirs=(.)",
++      "for ((level=0; level<" + GIT_DISCOVERY_MAX_DEPTH + "; level++)); do",
++      "  next=(); count=0",
++      '  for parent in "${dirs[@]}"; do',
++      '    for d in "$parent"/*; do',
++      '      [[ -d "$d" && ! -L "$d" && ${d##*/} != node_modules && ${d##*/} != .* ]] || continue',
++      "      (( ++count > " + GIT_DISCOVERY_LIMIT + " )) && break 2",
++      "      [[ $d != *$'\\n'* && $d != *$'\\r'* ]] || continue",
++      '      if [[ -e "$d/.git" ]]; then',
++      "        printf '@@REPO@@%s\\n' \"${d#./}\"",
++      '      else next+=("$d"); fi',
++      "    done",
++      "  done",
++      '  dirs=("${next[@]}")',
++      "  (( ${#dirs[@]} )) || break",
++      "done",
++      ")"
++    ].join("\n");
++  }
++
++  function parseRepoScanOutput(stdout) {
++    const roots = new Set();
++    for (const line of String(stdout).split("\n")) {
++      if (!line.startsWith("@@REPO@@")) continue;
++      const rel = line.slice(8);
++      if (/[\\\x00-\x1f]/.test(rel) || rel.split("/").some(s => !s || s === "." || s === "..")) continue;
++      roots.add(rel);
++      if (roots.size >= GIT_DISCOVERY_LIMIT) break;
++    }
++    return Array.from(roots);
++  }
++
++  /** 发现结果 LRU（60s TTL + epoch 感知）：面板轮询不会每次都扫目录。 */
++  function repoDiscoveryCached(profile, dir) {
++    const pk = profileKey(profile);
++    const key = pk + "|scan|" + normalizeCachePath(dir);
++    const epoch = cacheEpoch(pk);
++    const hit = lruGet(gitDiscoveryCache, key);
++    if (hit && hit.epoch === epoch && Date.now() - hit.at <= GIT_DISCOVERY_TTL_MS) return hit.roots;
++    return null;
++  }
++
++  async function discoverRemoteRepoRoots(remote) {
++    const cached = repoDiscoveryCached(remote.profile, remote.remoteDir);
++    if (cached) return cached;
++    const scanEpoch = cacheEpoch(profileKey(remote.profile));
++    const r = await runPooled(remote.profile, buildRepoScanCommand(remote.remoteDir), undefined, 1024 * 1024, undefined, undefined, "git");
++    if (!r || r.ok !== true) return [];
++    const base = String(remote.remoteDir).replace(/\/+$/, "");
++    const roots = parseRepoScanOutput(r.stdout).map(function (rel) {
++      return rel === "." ? remote.remoteDir : base + "/" + rel;
++    });
++    const pk = profileKey(remote.profile);
++    lruPut(gitDiscoveryCache, pk + "|scan|" + normalizeCachePath(remote.remoteDir), {
++      roots: roots, epoch: scanEpoch, at: Date.now()
++    }, GIT_DISCOVERY_CACHE_MAX);
++    return roots;
++  }
++
++  async function gitStatusRemote(remote, discover = true) {
+     const dir = shellQuotePath(remote.remoteDir);
+     const gitIn = "git -C " + dir + " --no-pager --no-replace-objects -c color.ui=false ";
+@@ -6799,10 +6973,25 @@ function apply(ctx, config) {
+       "printf '\\n" + STATUS_MARK + " END\\n'"
+     ].join("\n");
+-    const r = await runPooled(remote.profile, script, undefined, 8 * 1024 * 1024, undefined, undefined, "git");
++    const r = await runPooled(remote.profile, "(\n" + script + "\n)", undefined, 8 * 1024 * 1024, undefined, undefined, "git");
+     if (!r || r.ok !== true) {
+       throw { code: "git-error", message: String((r && (r.stdout || r.error)) || "").trim() || "remote git status failed" };
+     }
+     const sections = statusSections(r.stdout);
+-    if (Object.prototype.hasOwnProperty.call(sections.args, "NOTREPO")) return { isRepo: false, entries: [] };
++    if (Object.prototype.hasOwnProperty.call(sections.args, "NOTREPO")) {
++      // issue #40：工作区根不是仓库时，复刻上游的"多仓库发现"——子目录里的仓库列进 repositories，
++      // 客户端据此显示仓库选择器；选中后每个 git.* 都会带 repoRoot。默认选中第一个仓库。
++
++      if (!discover) return { isRepo: false, entries: [] };
++      const roots = await discoverRemoteRepoRoots(remote);
++      const repositories = roots.map(function (root) { return mirrorRootOf(remote.ws, remote.remoteInfo, root); });
++      if (repositories.length === 0) return { isRepo: false, entries: [], repositories: [] };
++      const next = Object.assign({}, remote);
++      next.remoteDir = roots[0];
++      const inner = await gitStatusRemote(next, false);
++      const withRepos = Object.assign({}, inner);
++      withRepos.repositories = repositories;
++      withRepos.root = repositories[0];
++      return withRepos;
++    }
+     const variant = sections.args.STATUS || "none";
+     if (variant === "none") return { isRepo: true, branch: "HEAD", entries: [] };
+@@ -6934,4 +7123,28 @@ function apply(ctx, config) {
+   }
+
++  /**
++   * 把客户端传来的 repoRoot（**本地镜像路径**）映射成远端仓库根（issue #40）。
++   * - 缺省 → 工作区根（与原行为一致，0 额外开销）；
++   * - 解析失败（不在镜像下 / 空串）→ bad-request，绝不静默回落到工作区根（否则选中第二个仓库
++   *   后展示的仍是父目录，用户会以为"切换没生效"）。
++   */
++  function selectedRemoteDirOf(remote, repoRoot) {
++    if (repoRoot === undefined || repoRoot === null || repoRoot === "") return remote.remoteDir;
++    const raw = String(repoRoot);
++    const mirror = String(remote.ws.mirrorPath || "").replace(/\\/g, "/").replace(/\/+$/, "");
++    const asPosix = raw.replace(/\\/g, "/");
++    const win = /^[A-Za-z]:\//.test(mirror) || mirror.startsWith("//");
++    const prefix = win ? mirror.toLowerCase() : mirror;
++    const path = win ? asPosix.toLowerCase() : asPosix;
++    const inMirror = prefix !== "" && (path === prefix || path.startsWith(prefix + "/"));
++    if (!inMirror || asPosix.split("/").includes("..")) {
++      throw { code: "bad-request", message: "repoRoot 不在远程工作区镜像下，无法映射到远端路径：" + raw };
++    }
++    const mapped = localToRemote(raw, remote.ws.mirrorPath, remote.remoteInfo.remotePath);
++    if (!mapped || String(mapped).indexOf("/") !== 0 || String(mapped).startsWith("//")) {
++      throw { code: "bad-request", message: "工作区镜像布局异常，无法映射 repoRoot：" + raw };
++    }
++    return mapped;
++  }
+   // ---- better-sidebar 0.28.0 新增 git.graph：提交图分页（远程工作区必须接管）----
+   // 上游口径（0.28.0 lib/index.js:4487-4663）：
+@@ -7123,4 +7336,5 @@ function apply(ctx, config) {
+     const remoteBase = String(remoteInfo.remotePath || "").replace(/\/+$/, "");
+     const root = String(remoteRoot || "").replace(/\/+$/, "");
++    if (!remoteBase && remoteInfo.remotePath === "/") return join(ws.mirrorPath, root.slice(1));
+     if (!remoteBase || !root) return remoteRoot;
+     if (root === remoteBase) return ws.mirrorPath;
+@@ -7456,7 +7670,11 @@ function apply(ctx, config) {
+         return;
+       }
+-      const cwd = remote ? remote.remoteDir : localCwd;
+-      const run = remote
+-        ? (dir, args) => runGitRemote(remote.profile, remote.remoteDir, args)
++      // issue #40：客户端选中某个子仓库后，每个 git.* 都带 repoRoot（本地镜像路径）。
++      const effective = remote
++        ? Object.assign({}, remote, { remoteDir: selectedRemoteDirOf(remote, payload && payload.repoRoot) })
++        : remote;
++      const cwd = effective ? effective.remoteDir : localCwd;
++      const run = effective
++        ? (dir, args) => runGitRemote(effective.profile, (dir === undefined || dir === null) ? effective.remoteDir : dir, args)
+         : (dir, args) => runGitLocal(cwd, args);
+       let value;
+@@ -7468,7 +7686,7 @@ function apply(ctx, config) {
+           // invalidate→立即重取同一仓库，同秒内的重复请求 0 RTT；任何写动作 bump epoch
+           // → 缓存立即失效，不会把写后的旧状态回给面板。
+-          if (remote) {
+-            const ckey = profileKey(remote.profile) + "|gitstatus|" + remote.remoteDir;
+-            const cepoch = cacheEpoch(profileKey(remote.profile));
++          if (effective) {
++            const ckey = profileKey(effective.profile) + "|gitstatus|" + effective.remoteDir;
++            const cepoch = cacheEpoch(profileKey(effective.profile));
+             const chit = lruGet(gitStatusCache, ckey);
+             if (chit && chit.epoch === cepoch && Date.now() - chit.at <= GIT_STATUS_CACHE_TTL_MS) {
+@@ -7477,5 +7695,5 @@ function apply(ctx, config) {
+             }
+             if (chit && chit.epoch !== cepoch) gitStatusCache.delete(ckey);
+-            value = await gitStatusRemote(remote);
++            value = await gitStatusRemote(effective, !payload?.repoRoot || effective.remoteDir === remote.remoteDir);
+             lruPut(gitStatusCache, ckey, { value: value, epoch: cepoch, at: Date.now() }, GIT_STATUS_CACHE_MAX);
+           } else {
+@@ -7595,17 +7813,17 @@ function apply(ctx, config) {
+         case "worktrees": {
+           // runIn 与上面的 run 不同：它**必须**尊重传入的目录（每个 worktree 各自的根）。
+-          const runIn = remote
+-            ? (dir2, args) => runGitRemote(remote.profile, dir2, args)
++          const runIn = effective
++            ? (dir2, args) => runGitRemote(effective.profile, dir2, args)
+             : (dir2, args) => runGitLocal(dir2, args);
+-          value = await gitWorktreesImpl(runIn, cwd, remote ? posixPathIdentity : localPathIdentity);
++          value = await gitWorktreesImpl(runIn, cwd, effective ? posixPathIdentity : localPathIdentity);
+           break;
+         }
+         case "pull": {
+           await run(cwd, ["pull", "--ff-only"]);
+-          if (remote) {
++          if (effective) {
+             // 远端工作树被 pull 动过：列举缓存整棵失效，并清掉写回桥的"远端指纹"记录
+             // （那些记录描述的是 pull 之前的远端内容，留着只会让下一次写回被误判成"远端已改动"）。
+-            invalidateRemoteCaches(remote.profile, remote.remoteDir, { subtree: true });
+-            freshnessForgetProfile(wrapperDir, remote.profile.id);
++            invalidateRemoteCaches(effective.profile, effective.remoteDir, { subtree: true });
++            freshnessForgetProfile(wrapperDir, effective.profile.id);
+           }
+           value = { ok: true };
+@@ -7634,5 +7852,5 @@ function apply(ctx, config) {
+           // better-sidebar 0.28.0 新增：提交图分页（远程工作区跑远端 git，本地照旧本机 git）。
+           value = remote
+-            ? await gitGraphPage(payload, graphRemoteIo(remote))
++            ? await gitGraphPage(payload, graphRemoteIo(effective))
+             : await gitGraphPage(payload, graphLocalIo(cwd));
+           break;
+@@ -7640,7 +7858,39 @@ function apply(ctx, config) {
+           // better-sidebar 0.28.2 新增：提交图超分支上限时的分页历史兜底（同上，远程必须跑远端 git）。
+           value = remote
+-            ? await gitHistoryPage(payload, historyRemoteIo(remote))
++            ? await gitHistoryPage(payload, historyRemoteIo(effective))
+             : await gitHistoryPage(payload, historyLocalIo(cwd));
+           break;
++        case "init": {
++          // better-sidebar 0.34.0 新增端点：在空目录里初始化仓库。
++          // 不接管的话，远程工作区里点「初始化仓库」会在**本地镜像**里建仓库（远端仍然是空的），
++          // 之后面板还会把镜像里的这个仓库当成真的 —— 与 #25/#26 同源的"落错地方"。
++          // 语义照上游：已经是仓库就什么都不做（repeated init 只会打印 "Reinitialized"，但没必要跑）；
++          // 不是仓库才 `git init`，随后让仓库发现缓存失效（否则面板仍判"不是仓库"）。
++          let alreadyRepo = true;
++          try { await run(cwd, ["rev-parse", "--git-dir"]); } catch (e) { alreadyRepo = false; }
++          if (!alreadyRepo) {
++            await run(cwd, ["init"]);
++            if (effective) {
++              const pk = profileKey(effective.profile);
++              for (const k of Array.from(gitDiscoveryCache.keys())) {
++                if (k.indexOf(pk + "|") === 0) gitDiscoveryCache.delete(k);
++              }
++              invalidateRemoteCaches(effective.profile, effective.remoteDir, { subtree: true });
++            }
++          }
++          value = { ok: true };
++          break;
++        }
++        case "commit-info": {
++          // better-sidebar 0.34.0 新增：单个提交的详情（在提交图里点开某个提交时用）。
++          // 不接管的话，远程工作区点开提交会读到**本地镜像**里的那个提交 —— 镜像可能落后于远端，
++          // 于是显示的标题/作者/正文是旧的（与本文件其它 git.* 要防的是同一类静默失效）。
++          const hash = String((payload && payload.hash) || "").trim();
++          if (!hash) throw { code: "bad-request", message: "hash is required" };
++          const raw = await run(cwd, ["show", "-s", "--no-color", "--decorate=short",
++            "--format=%H%x00%P%x00%an%x00%ai%x00%s%x00%D%x00%B", "--end-of-options", hash]);
++          value = parseCommitInfoOutput(raw);
++          break;
++        }
+         default:
+           writeJson(res, 404, { ok: false, error: { code: "not-found", message: "unknown git method " + method } }); return;
+@@ -7905,22 +8155,33 @@ function apply(ctx, config) {
+
+   /** 二进制安全地取回远端文件字节（base64 走 stdout，长度上限 maxBytes）。 */
++  /** 媒体/预览整文件读取（性能 2.4.48）：字节 LRU + **一次往返**（stat+base64 合并）。
++   *  命中缓存 0 RTT；未命中 1 个 RTT（旧实现 2 个）。返回 size/mtime 供 ETag/304 使用。 */
+   async function remoteFetchBytes(profile, remotePath, maxBytes) {
+-    // 先拿大小（stat），超限直接拒绝；base64 会膨胀 4/3，给 stdout 相应上限。
+-    const st = await runPooled(profile, "stat -c%s " + shellQuotePath(remotePath), undefined, 65536);
+-    if (!st.ok) return { ok: false, error: String(st.stdout || st.error || "stat failed").trim() };
+-    const size = parseInt(String(st.stdout).trim(), 10);
+-    if (isNaN(size)) return { ok: false, error: "cannot stat remote file size" };
+-    if (size > maxBytes) return { ok: false, error: "file too large (" + size + " bytes; limit " + maxBytes + ")" };
+-    const cap = Math.ceil(size * 1.5) + 4096;
+-    const r = await runPooled(profile, "base64 -w0 " + shellQuotePath(remotePath), undefined, cap);
+-    if (!r.ok) return { ok: false, error: String(r.stdout || r.error || "read failed").trim().slice(0, 500) };
+-    try {
+-      const buf = Buffer.from(String(r.stdout).replace(/\s+/g, ""), "base64");
+-      return { ok: true, buffer: buf };
+-    } catch (e) {
+-      return { ok: false, error: "decode failed: " + String(e) };
+-    }
++    const pk = profileKey(profile);
++    const epoch = cacheEpoch(pk);
++    const limit = Number.isFinite(maxBytes) && maxBytes > 0 ? Math.floor(maxBytes) : MAX_BYTES;
++    const hit = bytesCacheGet(pk, remotePath);
++    if (hit && hit.buffer.length <= limit && hit.epoch === epoch && Date.now() - hit.at <= BYTES_CACHE_TTL_MS) {
++      return { ok: true, buffer: hit.buffer, size: hit.size, mtime: hit.mtime, fromCache: true };
++    }
++    if (hit) bytesCacheDrop(pk, remotePath, false);
++    const cap = Math.ceil(limit * 1.4) + 65536;
++    const r = await runPooled(profile, buildFetchBytesCommand(remotePath, limit), undefined, cap);
++    if (!r || !r.ok) {
++      const fr0 = r ? parseStatFrame(String(r.stdout || "")) : null;
++      const msg = (fr0 && fr0.err) || String((r && (r.stdout || r.stderr || r.error)) || "read failed");
++      return { ok: false, error: String(msg).trim().slice(0, 500) };
++    }
++    const fr = parseStatFrame(String(r.stdout || ""));
++    if (!fr.framed) return { ok: false, error: "远端未返回 stat 标记（无法判定文件大小）" };
++    if (fr.err) return { ok: false, error: String(fr.err).slice(0, 500) };
++    if (fr.size !== null && fr.size > limit) return { ok: false, error: "file too large (" + fr.size + " bytes; limit " + limit + ")" };
++    let buf;
++    try { buf = Buffer.from(String(fr.rest || "").replace(/\s+/g, ""), "base64"); }
++    catch (e) { return { ok: false, error: "decode failed: " + String(e) }; }
++    if (fr.size === null || buf.length !== fr.size) return { ok: false, error: "远端读取长度不符（期望 " + fr.size + "，实际 " + buf.length + " 字节）" };
++    bytesCachePut(pk, remotePath, { buffer: buf, size: fr.size, mtime: fr.mtime, epoch: epoch, at: Date.now() });
++    return { ok: true, buffer: buf, size: fr.size, mtime: fr.mtime, fromCache: false };
+   }
+-
+   async function handleSidebarFile(req, res) {
+     const fileTrust = requestTrust(req, false);
+@@ -7950,9 +8211,19 @@ function apply(ctx, config) {
+         }
+         const body = r.buffer;
++        // Content hashes distinguish same-size replacements within one second.
++        const tag = '"' + createHash("sha256").update(body).digest("hex") + '"';
++        const inm = String((req.headers && (req.headers["if-none-match"] || req.headers["If-None-Match"])) || "");
+         const headers = {
+           "content-type": mediaTypeForPath(remotePath),
+-          "cache-control": "no-cache"
++          "cache-control": "private, max-age=0, must-revalidate",
++          "etag": tag
+         };
+         if (download) headers["content-disposition"] = `attachment; filename*=UTF-8''${encodeURIComponent(String(remotePath).split("/").pop() || "download")}`;
++        if (inm.split(",").map(function (s) { return s.trim(); }).indexOf(tag) >= 0) {
++          res.writeHead(304, headers);
++          res.end();
++          return;
++        }
++        headers["content-length"] = String(body.length);
+         res.writeHead(200, headers);
+         res.end(body);

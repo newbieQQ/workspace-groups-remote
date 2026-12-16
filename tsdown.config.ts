@@ -20,7 +20,7 @@
  */
 import { existsSync, readFileSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
-import { dirname, resolve as resolvePath, isAbsolute } from 'node:path'
+import { dirname, relative, resolve as resolvePath, isAbsolute } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { builtinModules } from 'node:module'
 import type { UserConfig } from 'tsdown'
@@ -158,11 +158,11 @@ function clientConfig(): UserConfig {
             : importer !== undefined
               ? sourceAssetPath(stylesheet, importer)
               : stylesheet
-          return CSS_VIRTUAL_PREFIX + abs + CSS_VIRTUAL_SUFFIX
+          return CSS_VIRTUAL_PREFIX + relative(fileURLToPath(new URL('.', import.meta.url)), abs).replaceAll('\\', '/') + CSS_VIRTUAL_SUFFIX
         },
         async load(virtualId: string) {
           if (!virtualId.startsWith(CSS_VIRTUAL_PREFIX)) return null
-          const fileId = virtualId.slice(CSS_VIRTUAL_PREFIX.length, -CSS_VIRTUAL_SUFFIX.length)
+          const fileId = resolvePath(fileURLToPath(new URL('.', import.meta.url)), virtualId.slice(CSS_VIRTUAL_PREFIX.length, -CSS_VIRTUAL_SUFFIX.length))
           this.addWatchFile(fileId)
           const text = await readFile(fileId, 'utf8')
           const source = Buffer.from(text.replace('/* @native-session-overflow */', sessionOverflowCss))

@@ -90,3 +90,5 @@ export declare function cloneRemoteChild(parent: string, remote: RemoteFolderWor
     path: string;
     remote: boolean;
 }>;
+/** Create only the requested child. Never adopt an existing directory or register its parent. */
+export declare function provisionRemoteDirectory(profileId: string, path: string, gitUrl?: string, fetchImpl?: typeof fetch): Promise<void>;

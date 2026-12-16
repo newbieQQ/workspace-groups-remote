@@ -1,7 +1,8 @@
 import { type CategoryAppearance, type GroupColorValue } from '../groups/types.ts';
 import type { GroupsBrowserProps } from '../ui/contract.ts';
+import { type GroupRequest } from './folder-group.ts';
 type Translate = GroupsBrowserProps['t'];
-/** The three views, in tab order. */
+/** The views, in tab order. */
 export type ConfigView = 'category' | 'workspace' | 'settings';
 /** One row of the "categories on this machine" list. */
 export interface ConfigCategoryItem {
@@ -31,6 +32,7 @@ export interface ConfigPageProps {
     takenNames: ReadonlySet<string>;
     /** Titles of the registered workspaces (duplicate-name check). */
     workspaceNames: readonly string[];
+    workspaceIds: readonly string[];
     /** An overlay write is in flight. */
     busy: boolean;
     /** Create a category with its first appearance; rejects with a readable reason. */
@@ -39,17 +41,7 @@ export interface ConfigPageProps {
         color?: GroupColorValue | undefined;
         icon?: string | undefined;
     }) => Promise<void>;
-    /**
-     * Create a workspace with the given title in `path`; rejects with a readable reason.
-     * With `gitUrl` set, `path` is the parent folder: the repository is cloned into
-     * `<path>/<repo name>` first and the workspace gets the cloned directory.
-     */
-    onCreateWorkspace: (input: {
-        name: string;
-        path: string;
-        categoryKey?: string | undefined;
-        gitUrl?: string | undefined;
-    }) => Promise<void>;
+    onCreateWorkspace: (input: GroupRequest) => Promise<void>;
     /** Paths of the registered workspaces (the inline folder picker marks and refuses duplicates). */
     workspacePaths: readonly string[];
     /** Where the inline folder browser starts ('' = the home directory). */

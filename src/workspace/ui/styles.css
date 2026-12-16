@@ -546,24 +546,6 @@
   position:relative;
 }
 
-/* The flower overlay holds only the bloom now; the stem and per-row dots were
-   removed, so no stroke rules live here any more. */
-.wgBranch {
-  z-index:2;
-  pointer-events:none;
-  position:absolute;
-  top:0;
-  left:0;
-  overflow:visible;
-  transition:opacity .12s ease;
-}
-
-/* Disclosure animation moves rows before FlowerBranch re-measures: hide the
-   bloom while any RowGroup animates so it never lags behind its row. */
-.wgTreeWrap:has([data-wg-animating]) .wgBranch {
-  opacity:0;
-}
-
 .wgTreeWrap>.wgList {
   z-index:1;
   position:relative;
@@ -584,7 +566,7 @@
 }
 
 @media (prefers-reduced-motion:reduce) {
-  .wgFlowerArt{animation:none}.wgRowsOpening,.wgRowsClosing{animation:none}.wgBranch{transition:none};
+  .wgFlowerArt{animation:none}.wgRowsOpening,.wgRowsClosing{animation:none}
 }
 
 /* Animated disclosure body (RowGroup): 0fr ↔ 1fr interpolates the row box
@@ -2048,6 +2030,8 @@
 }
 
 .wgConfigTabs {
+  flex-wrap:wrap;
+  max-width:100%;
   position:sticky;
   top:0;
   z-index:1;
@@ -2160,6 +2144,10 @@
 
 /* Inputs: the mock's 36px field, with a leading glyph where it has one. */
 .wgConfigView .wgRenameInput {
+  /* Keep focus from scrolling the whole dialog sideways past the labels. */
+  box-sizing:border-box;
+  min-width:0;
+  max-width:100%;
   height:36px;
   padding:0 12px;
   border-radius:8px;
@@ -2283,6 +2271,7 @@
   border-right:1.5px solid currentColor;
   transform:rotate(45deg);
 }
+
 
 .wgConfigList {
   display:flex;
@@ -2570,3 +2559,36 @@
   font-size:12px;
   font-weight:500;
 }
+
+.wgSourceList { border:1px solid var(--dsw-border,#8884); border-radius:10px; overflow:hidden }
+.wgSourceRow, .wgSourceAdd { display:flex; align-items:center; gap:10px; padding:10px 12px; font-size:13px }
+.wgSourceRow { border-bottom:1px solid var(--dsw-border,#8883) }
+.wgSourceName { flex:1; min-width:0 }
+.wgSourceName small, .wgSourceName strong { display:block; overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
+.wgSourceName small { margin-top:3px; opacity:.72 }
+.wgSourceRow [aria-pressed=true] { color:var(--dsw-accent,#4a90d9); font-weight:600 }
+.wgSourceAdd { background:transparent; border:0; color:inherit; width:100%; cursor:pointer }
+.wgSourceAdd:hover { background:#8881 }
+.wgSourceForm { padding:10px; border-radius:10px; background:#8881 }
+.wgSourceForm .wgConfigHint { overflow-wrap:anywhere; min-width:0 }
+.wgSourceForm .wgConfigFoot { flex-wrap:wrap }
+
+.wgIdentityRow { display:grid; grid-template-columns:minmax(0,3fr) minmax(0,2fr); gap:12px }
+.wgIdentityRow .wgConfigField, .wgIdentityRow input { min-width:0; width:100% }
+.wgManageFolders { padding:2px 6px 4px 0; max-height:calc(100vh - 210px); overflow:auto; overscroll-behavior:contain }
+.wgManageFolders > * { flex:none; min-width:0 }
+.wgManageActions { display:flex; align-items:center; gap:2px }
+.wgManageFolders .wgConfigHint { margin:0 }
+.wgManageFolders .wgSourceRow { gap:8px }
+.wgManageFarm { border:1px solid var(--dsw-border,#8884); border-radius:10px }
+.wgManageFolders summary { cursor:pointer; font-size:12px; padding:6px 0 }
+.wgManageFolders details input { flex:1 }
+.wgManageFolders .wgSmallAction { white-space:nowrap }
+@media (max-width:480px) { .wgIdentityRow { grid-template-columns:1fr 1fr; gap:8px } .wgManageFolders .wgSourceRow { padding:9px 6px; gap:4px } }
+
+.wgSearchSummary { font-size:12px; padding:0 10px; color:var(--dsw-alias-label-secondary,#888) }
+.wgSearchPreview { font-size:12px; line-height:1.5; color:var(--dsw-alias-label-primary,inherit); opacity:.85; overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow-wrap:anywhere }
+#wg-quick-switch .wgQuickList { overscroll-behavior:contain }
+#wg-quick-switch .wgQuickRow { color:inherit }
+
+#wg-quick-switch .wgQuickRowSub .wgQuickTime { max-width:42%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap }

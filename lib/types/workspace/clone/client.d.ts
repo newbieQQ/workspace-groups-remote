@@ -1,3 +1,7 @@
+/** https://, ssh:// or scp-style Git remote that carries an owner/repo path. */
+export declare const GIT_URL_SHAPE: RegExp;
+/** Last path segment of a Git remote, without the `.git` suffix. */
+export declare function gitRepoName(url: string): string;
 /**
  * Clone `url` into a new `<parent>/<repo name>` directory and return the path
  * the workspace gets. A local parent goes through the plugin's own host route

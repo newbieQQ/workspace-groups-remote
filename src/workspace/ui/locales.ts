@@ -186,6 +186,14 @@ export type WorkspaceGroupsKey =
   | 'collapse'
   | 'expandMore'
   | 'newSession'
+  | 'quick.alternate'
+  | 'search.prompt'
+  | 'search.keys'
+  | 'search.recent'
+  | 'search.workspace'
+  | 'quick.combined'
+  | 'quick.all'
+  | 'quick.keys'
   | 'quick.title'
   | 'quick.tab.workspaces'
   | 'quick.tab.sessions'
@@ -272,6 +280,20 @@ export type WorkspaceGroupsKey =
   | 'config.ws.folderRegistering'
   | 'config.ws.folderRemoteHint'
   | 'config.ws.pathDuplicate'
+  | 'config.ws.groupName'
+  | 'config.ws.sources'
+  | 'config.ws.child'
+  | 'config.ws.parent'
+  | 'config.ws.join'
+  | 'config.ws.queue'
+  | 'config.ws.new'
+  | 'config.ws.gitPlan'
+  | 'config.ws.make'
+  | 'config.ws.help'
+  | 'config.ws.bad'
+  | 'config.ws.partial'
+  | 'config.ws.limit'
+  | 'config.ws.done'
   | 'config.ws.create'
   | 'config.ws.creating'
   | 'config.ws.folderParent'
@@ -323,8 +345,8 @@ export const zh: WorkspaceGroupsDict = {
   'workspace.moveOutOfGroup': '移出分组',
   'workspace.openInFolder': '在文件夹中打开',
   'workspace.openInFolderError': '打开文件夹失败',
-  'folder.title': '文件夹',
-  'folder.manage': '文件夹…',
+  'folder.title': '多文件夹管理',
+  'folder.manage': '管理文件夹…',
   'folder.listAria': '工作区文件夹',
   'folder.sectionList': '项目文件夹',
   'folder.sectionAdd': '添加文件夹',
@@ -472,6 +494,14 @@ export const zh: WorkspaceGroupsDict = {
   'collapse': '折叠',
   'expandMore': '展开全部',
   'newSession': '新建会话',
+  'quick.alternate': '快速切换（备用）',
+  'search.prompt': '搜索工作区、会话标题或消息正文…',
+  'search.keys': '↑ ↓ 选择 · Enter 打开 · Esc 关闭',
+  'search.recent': '最近会话',
+  'search.workspace': '工作区搜索',
+  'quick.combined': '搜索与快速切换',
+  'quick.all': '全部',
+  'quick.keys': '↑ ↓ 选择 · Enter 切换 · Shift + Enter 新建会话',
   'quick.title': '快速切换',
   'quick.tab.workspaces': '工作区',
   'quick.tab.sessions': '全部会话',
@@ -483,7 +513,7 @@ export const zh: WorkspaceGroupsDict = {
   'quick.action.noneRunning': '没有正在运行的会话',
   'quick.empty.sessions': '还没有会话',
   'quick.select.hint': '在上方选择一个工作区',
-  'quick.hint': 'Ctrl+R 开关 · Enter 打开/新建 · Esc 关闭',
+  'quick.hint': 'Enter 打开/新建 · Esc 关闭',
   'tabs.aria': '已打开的会话',
   'tabs.close': '关闭标签',
   'tabs.archive': '归档',
@@ -498,9 +528,9 @@ export const zh: WorkspaceGroupsDict = {
   'tabs.dragHint': '拖动可排序',
   'config.open': '工作区配置',
   'config.title': '工作区配置',
-  'config.tab.category': '添加分类',
+  'config.tab.category': '分组管理',
   'config.tab.workspace': '添加工作区',
-  'config.tab.settings': '配置页',
+  'config.tab.settings': '设置',
   'config.cat.name': '分类名称',
   'config.cat.nameHint': '不能和已有分类重名',
   'config.cat.namePlaceholder': '例如：临时项目',
@@ -532,7 +562,7 @@ export const zh: WorkspaceGroupsDict = {
   'config.ws.gitHint': '支持 https://、ssh://、git@host:owner/repo.git。在名称框里粘 Git 地址会被识别出来，不会直接当成工作区名字；创建时把仓库克隆到所选文件夹下的同名子目录。',
   'config.ws.gitInvalid': '不是有效的 Git 地址：需要 https://、ssh:// 或 git@host:owner/repo.git',
   'config.ws.category': '归入分类',
-  'config.ws.categoryHint': '点一下切换',
+  'config.ws.categoryHint': '输入或选择分类（可选）',
   'config.ws.categoryNone': '不归类',
   'config.ws.folder': '工作区文件夹',
   'config.ws.folderHint': '必选',
@@ -558,6 +588,20 @@ export const zh: WorkspaceGroupsDict = {
   'config.ws.folderRegistering': '登记中…',
   'config.ws.folderRemoteHint': '选择云端文件夹会立即把它登记为远程工作区',
   'config.ws.pathDuplicate': '该文件夹已经是工作区',
+  'config.ws.groupName': '文件夹组名称',
+  'config.ws.sources': '源文件夹',
+  'config.ws.child': '文件夹名称或 Git 仓库地址',
+  'config.ws.parent': '父目录',
+  'config.ws.join': '加入列表',
+  'config.ws.queue': '加入待克隆列表',
+  'config.ws.new': '待新建',
+  'config.ws.gitPlan': '待克隆',
+  'config.ws.make': '创建文件夹组',
+  'config.ws.help': '首个文件夹作为主目录。创建时才会新建目录或克隆仓库。',
+  'config.ws.bad': '请输入单个有效的文件夹名称',
+  'config.ws.partial': '已完成的目录会保留。重试时会跳过已完成的步骤。',
+  'config.ws.limit': '最多可添加 17 个文件夹',
+  'config.ws.done': '已创建',
   'config.ws.create': '创建工作区',
   'config.ws.creating': '创建中…',
   'config.ws.folderParent': '克隆到哪个文件夹（父目录）',
@@ -757,6 +801,14 @@ export const en: WorkspaceGroupsDict = {
   'collapse': 'Collapse',
   'expandMore': 'Show all',
   'newSession': 'New Session',
+  'quick.alternate': 'Quick switch (alternate)',
+  'search.prompt': 'Search workspaces, session titles or messages…',
+  'search.keys': '↑ ↓ Select · Enter Open · Esc Close',
+  'search.recent': 'Recent sessions',
+  'search.workspace': 'Workspace search',
+  'quick.combined': 'Search and switch',
+  'quick.all': 'All',
+  'quick.keys': '↑ ↓ Select · Enter Switch · Shift + Enter New session',
   'quick.title': 'Quick switch',
   'quick.tab.workspaces': 'Workspaces',
   'quick.tab.sessions': 'All sessions',
@@ -768,7 +820,7 @@ export const en: WorkspaceGroupsDict = {
   'quick.action.noneRunning': 'No running session',
   'quick.empty.sessions': 'No sessions yet',
   'quick.select.hint': 'Pick a workspace above',
-  'quick.hint': 'Ctrl+R toggle · Enter open/new · Esc close',
+  'quick.hint': 'Enter open/new · Esc close',
   'tabs.aria': 'Open sessions',
   'tabs.close': 'Close tab',
   'tabs.archive': 'Archive',
@@ -817,7 +869,7 @@ export const en: WorkspaceGroupsDict = {
   'config.ws.gitHint': 'Supports https://, ssh:// and git@host:owner/repo.git. A Git URL pasted into the name box is recognised, never taken as the workspace name; on create the repository is cloned into a new subfolder of the chosen folder.',
   'config.ws.gitInvalid': 'Not a valid Git URL: expected https://, ssh:// or git@host:owner/repo.git',
   'config.ws.category': 'Category',
-  'config.ws.categoryHint': 'Click to switch',
+  'config.ws.categoryHint': 'Type or select (optional)',
   'config.ws.categoryNone': 'No category',
   'config.ws.folder': 'Workspace folder',
   'config.ws.folderHint': 'Required',
@@ -843,6 +895,20 @@ export const en: WorkspaceGroupsDict = {
   'config.ws.folderRegistering': 'Registering…',
   'config.ws.folderRemoteHint': 'Picking a cloud folder registers it as a remote workspace right away',
   'config.ws.pathDuplicate': 'This folder is already a workspace',
+  'config.ws.groupName': 'Folder group name',
+  'config.ws.sources': 'Source folders',
+  'config.ws.child': 'Folder name or Git URL',
+  'config.ws.parent': 'Parent directory',
+  'config.ws.join': 'Add to list',
+  'config.ws.queue': 'Queue clone',
+  'config.ws.new': 'New folder',
+  'config.ws.gitPlan': 'Clone',
+  'config.ws.make': 'Create folder group',
+  'config.ws.help': 'The first folder is the base. Creation and cloning begin when you create the group.',
+  'config.ws.bad': 'Enter a valid folder name',
+  'config.ws.partial': 'Created folders are kept. Retrying skips completed steps.',
+  'config.ws.limit': 'At most 17 folders',
+  'config.ws.done': 'Created',
   'config.ws.create': 'Create workspace',
   'config.ws.creating': 'Creating…',
   'config.ws.folderParent': 'Folder to clone into (parent)',

@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-<a href="https://git.qyhhh.top/DeepsSeekHarness/workspace-groups-remote"><img alt="version" src="https://img.shields.io/badge/version-1.5.0-2f6feb"></a>
+<a href="https://git.qyhhh.top/DeepsSeekHarness/workspace-groups-remote"><img alt="version" src="https://img.shields.io/badge/version-1.6.0-2f6feb"></a>
   <img alt="license" src="https://img.shields.io/badge/license-MIT-3fb950">
   <img alt="platform" src="https://img.shields.io/badge/platform-DeepSeek%20Harness-5b6bff">
   <img alt="node" src="https://img.shields.io/badge/node-%E2%89%A5%2020-339933">
@@ -31,7 +31,7 @@
 - **Remote-SSH settings page** — connection cards, SSH-key / password auth, import from your system SSH config, per-workspace write-back &amp; sync options. (1.3.0)
 - **Duplicate remote folders fixed** — the same remote directory spelled differently no longer registers twice.
 - **Session tab strip** — open, switch, pin, rename, reorder and close tabs.
-- **Search &amp; persistence** — search sessions in context; groups, order, tabs and folder settings survive refreshes and restarts.
+- **Search and switch** — use Alt + Shift + Q or Alt + Shift + F to find workspaces by name, path or category and sessions by title or message. Press Enter to switch or Shift + Enter on a workspace to start a session.
 
 ## 🚀 Install
 

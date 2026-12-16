@@ -17,7 +17,7 @@ import { HistoryRows } from '../history/HistoryRows.tsx'
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type ReactElement } from 'react'
 import {
   Button,
-  IconCloseFillMedium,
+
   IconSearchOutlineRegular,
   IconSettingsOutlineMedium,
   IconWarningOutlineRegular,
@@ -26,7 +26,7 @@ import {
   Tooltip,
 } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import type { SessionListState, SessionSearchResultItem } from '@deepseek-ai/dsh-api-session-controller/client'
+
 import type { WorkspaceId, WorkspaceView } from '@deepseek-ai/dsh-api-workspace-controller/client'
 import type { SessionStatusSnapshot } from '@deepseek-ai/dsh-client-ui-session-status/client'
 import {
@@ -55,24 +55,25 @@ import {
   type ManualGroups,
 } from '../groups/types.ts'
 import type { GroupsBrowserProps } from '../ui/contract.ts'
-import { deriveDefaultWorkspace, deriveGroups, deriveSearchGroups, deriveSearchMatches, deriveTopLevel, currentSessionId, folderKey, isDockedCategoryKey, memberWorkspaces, UNCATEGORIZED_KEY, type CategoryNode, type SearchMatchSet, type SearchTree, type WorkspaceGroupNode } from './tree.ts'
+import { deriveDefaultWorkspace, deriveGroups, deriveTopLevel, currentSessionId, folderKey, isDockedCategoryKey, memberWorkspaces, UNCATEGORIZED_KEY, type CategoryNode, type WorkspaceGroupNode } from './tree.ts'
 import { CategoryGlyph, CategoryRow, DND_CATEGORY_TYPE, DND_WORKSPACE_TYPE, FolderRow, hasPluginDragType, RowGroup, SessionRow, WorkspaceRow } from './rows.tsx'
 import type { WorkspaceGroupsKey } from '../ui/locales.ts'
 import { GROUP_EMOJI_ICONS, GROUP_ICON_LABELS } from '../icons/group-icon-labels.ts'
 import { SCIENCE_ICON_IDS, SCIENCE_ICON_SECTIONS } from '../icons/group-icons-science.tsx'
 import { EMPTY_FOLDERS_DOCUMENT, addFolder, addMember, commonParentFolders, effectiveFolders, entryFor, isEmptyEntry, isUnderBase, memberByWorkspaceId, memberOf, findRemoteMember, removeFolder, rootOf, samePath, setRoot, type FolderMember, type FoldersDocument, type WorkspaceFolderEntry } from '../folders/folders.ts'
 import { FoldersConflictError, loadFolders, saveFolders } from '../folders/folders-persist.ts'
-import { cloneWorkspaceRepository, createRemoteFolder, createWorkspaceDirectory, deleteRemoteWorkspaceRecord, listRemoteDirectory, listRemoteProfiles, remoteFolderWorkspace, type RemoteFolderWorkspace, type RemoteProfileSummary } from '../directories/folder-directory.ts'
+import { createRemoteFolder, createWorkspaceDirectory, deleteRemoteWorkspaceRecord, listRemoteDirectory, remoteFolderWorkspace, type RemoteFolderWorkspace } from '../directories/folder-directory.ts'
 import { fetchOpenInApps, folderAppId, openPathInApp } from '../directories/open-folder.ts'
 import { FoldersDialog } from '../folders/FoldersDialog.tsx'
+import { prepareGroup, sameGroup, type GroupRequest } from '../config/folder-group.ts'
 import { ConfigPage, type ConfigView } from '../config/ConfigPage.tsx'
 import { buildFarm } from '../farm/folders-farm.ts'
+import { quickSwitchTrigger, useQuickSwitch } from '../quick/useQuickSwitch.ts'
 import { QuickPanel } from '../quick/QuickPanel.tsx'
 import { SessionTabs } from '../tabs/SessionTabs.tsx'
 import css from '../ui/styles.css?inline'
 
-const SEARCH_DEBOUNCE_MS = 250
-const SEARCH_QUERY_MAX_CODE_UNITS = 500
+
 
 /** Overlay with every optional field materialized (plain-object edits, no undefined spreads). */
 type NormalizedManual = Required<ManualGroups>
@@ -142,23 +143,6 @@ const SCIENCE_SECTION_LABEL_KEYS: Record<'lab' | 'materials' | 'characterization
 /** The pre-existing glyphs, shown as the picker's "common" section. */
 const COMMON_ICON_IDS = GROUP_ICON_IDS.filter(id => !SCIENCE_ICON_ID_SET.has(id))
 
-/**
- * The same workspace node without its extra folders and session rows: used
- * while searching, so the pinned default-workspace bar never paints unrelated
- * sessions next to pruned search results.
- */
-function withoutSessions(node: WorkspaceGroupNode): WorkspaceGroupNode {
-  return {
-    workspaceId: node.workspaceId,
-    path: node.path,
-    label: node.label,
-    createdAt: node.createdAt,
-    sessionCount: node.sessionCount,
-    expanded: node.expanded,
-    containsCurrent: node.containsCurrent,
-    sessions: [],
-  }
-}
 
 /**
  * Split the derived categories into the tree and the docked "not classified
@@ -176,28 +160,10 @@ function splitDockedCategory(categories: readonly CategoryNode[]): {
   }
 }
 
-/** Whether a workspace node (or one of its folder rows) holds a matched session. */
-function workspaceHasMatchedSession(workspace: WorkspaceGroupNode, matched: ReadonlySet<SessionId>): boolean {
-  if (workspace.sessions.some(session => matched.has(session.id))) return true
-  return workspace.folders?.some(folder => folder.sessions.some(session => matched.has(session.id))) ?? false
-}
-
-function sanitizeSearchQuery(value: string): string {
-  const withoutNul = value.replaceAll('\0', '')
-  if (withoutNul.length <= SEARCH_QUERY_MAX_CODE_UNITS) return withoutNul
-  return withoutNul.slice(0, SEARCH_QUERY_MAX_CODE_UNITS)
-}
 
 /** Immutable membership toggle for the local expand-all array. */
 function toggled(list: readonly string[], key: string): string[] {
   return list.includes(key) ? list.filter(k => k !== key) : [...list, key]
-}
-
-interface RemoteSearchState {
-  query: string
-  status: 'idle' | 'loading' | 'ready' | 'error'
-  items: readonly SessionSearchResultItem[]
-  hasMore: boolean
 }
 
 /** Light runtime guard for the manual overlay attached to the config fetch. */
@@ -291,8 +257,9 @@ export type DragIndicator =
  * @returns the region element tree.
  */
 export function GroupsBrowser({
+  shortcutService,
   wide,
-  expandSidebar,
+
   useSessions,
   useWorkspaces,
   useSessionStatus,
@@ -328,24 +295,9 @@ export function GroupsBrowser({
     return () => { style.remove() }
   }, [])
 
-  // Ctrl+R toggles the quick switch panel. Capture phase + preventDefault:
-  // beats the browser's page-reload default and any shell-level handler.
-  const [quickOpen, setQuickOpen] = useState(false)
   // Settings-style entry: the single config page (categories / workspaces / settings).
   const [configOpen, setConfigOpen] = useState(false)
   const [configView, setConfigView] = useState<ConfigView>('category')
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent): void => {
-      if (e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey && (e.key === 'r' || e.key === 'R')) {
-        e.preventDefault()
-        e.stopPropagation()
-        setQuickOpen(v => !v)
-      }
-    }
-    window.addEventListener('keydown', onKeyDown, true)
-    return () => window.removeEventListener('keydown', onKeyDown, true)
-  }, [])
-
   // Grouping config from the host route + the runtime manual overlay.
   const [config, setConfig] = useState<GroupsConfig>({ categories: [] })
   const [manual, setManual] = useState<NormalizedManual>(EMPTY_MANUAL)
@@ -377,6 +329,10 @@ export function GroupsBrowser({
   const [foldersRetryToken, setFoldersRetryToken] = useState(0)
   const [foldersConflict, setFoldersConflict] = useState<{ current: FoldersDocument; draft: FoldersDocument } | null>(null)
   const foldersConfirmedRef = useRef<FoldersDocument>(EMPTY_FOLDERS_DOCUMENT)
+  const acceptFolders = (doc: FoldersDocument) => {
+    foldersConfirmedRef.current = doc
+    setFoldersDoc(doc)
+  }
   const foldersHasDataRef = useRef(false)
   const foldersPendingRef = useRef<FoldersDocument | null>(null)
   const foldersSavingRef = useRef(false)
@@ -459,10 +415,7 @@ export function GroupsBrowser({
   // plugin hides: its sessions belong to the project that SHOWS the folder, so
   // "current" must resolve back to that owner for expansion and highlighting.
   const members = useMemo(() => memberWorkspaces(workspaces, foldersDoc), [workspaces, foldersDoc])
-  const visibleWorkspaces = useMemo(
-    () => workspaces.filter(w => !members.absorbed.has(w.workspaceId as string)),
-    [workspaces, members],
-  )
+
   const currentWorkspaceKey = useMemo(() => {
     if (current === undefined) return undefined
     const owner = workspaces.find(w => w.sessionIds.includes(current as SessionId))?.workspaceId as string | undefined
@@ -508,50 +461,10 @@ export function GroupsBrowser({
     openTab(current, statuses.get(current))
   }, [current, list, statuses, openTab])
 
-  const [query, setQuery] = useState('')
-  const [searchExpanded, setSearchExpanded] = useState(false)
-  const normalizedQuery = sanitizeSearchQuery(query).trim()
-  const [remoteSearch, setRemoteSearch] = useState<RemoteSearchState>({
-    query: '', status: 'idle', items: [], hasMore: false,
-  })
-  const searchInput = useRef<HTMLInputElement | null>(null)
-  const searchRoot = useRef<HTMLDivElement | null>(null)
+  const [quickOpen, setQuickOpen, quickKeys, searchKeys] = useQuickSwitch(shortcutService, t)
+  const shortcutHint = [quickKeys.text, searchKeys.text].filter(Boolean).join(' / ')
+  const searchHint = shortcutHint ? `${t('quick.combined')} (${shortcutHint})` : t('quick.combined')
 
-  // Search debounce + abort, same posture as the official browser.
-  useEffect(() => {
-    if (normalizedQuery === '') {
-      setRemoteSearch({ query: '', status: 'idle', items: [], hasMore: false })
-      return
-    }
-    const controller = new AbortController()
-    setRemoteSearch({ query: normalizedQuery, status: 'loading', items: [], hasMore: false })
-    const timer = window.setTimeout(() => {
-      searchSessions(normalizedQuery, controller.signal).then((result) => {
-        if (controller.signal.aborted) return
-        setRemoteSearch({ query: normalizedQuery, status: 'ready', items: result.items, hasMore: result.hasMore })
-      }).catch(() => {
-        if (controller.signal.aborted) return
-        setRemoteSearch({ query: normalizedQuery, status: 'error', items: [], hasMore: false })
-      })
-    }, SEARCH_DEBOUNCE_MS)
-    return () => {
-      window.clearTimeout(timer)
-      controller.abort()
-    }
-  }, [normalizedQuery, searchSessions])
-
-  // Outside-click dismissal of the search box.
-  useEffect(() => {
-    if (!wide || !searchExpanded) return
-    const onClick = (event: MouseEvent): void => {
-      if (!(event.target instanceof Node) || searchRoot.current?.contains(event.target) === true) return
-      searchInput.current?.blur()
-      if (normalizedQuery !== '') return
-      setSearchExpanded(false)
-    }
-    document.addEventListener('click', onClick)
-    return () => { document.removeEventListener('click', onClick) }
-  }, [normalizedQuery, wide, searchExpanded])
 
   const expandedCategories = useMemo(
     () => Object.entries(categoryExpansion).filter(([, v]) => v).map(([k]) => k),
@@ -592,46 +505,11 @@ export function GroupsBrowser({
     }, statuses, foldersDoc),
     [list, workspaces, archivedSessionIds, statuses, foldersDoc, expandedCategories, expandedWorkspaces, collapsedFolderKeys],
   )
-  // Search derivation lives here (not inside SearchBody) so the pinned
-  // default-workspace bar can show the very same pruned branch the results use.
-  const activeRemoteSearch = useMemo<RemoteSearchState>(
-    () => (remoteSearch.query === normalizedQuery
-      ? remoteSearch
-      : { query: normalizedQuery, status: 'loading', items: [], hasMore: false }),
-    [remoteSearch, normalizedQuery],
-  )
-  const searchMatches = useMemo<SearchMatchSet | undefined>(
-    () => (normalizedQuery === ''
-      ? undefined
-      : deriveSearchMatches(list, workspaces, config, normalizedQuery, archivedSessionIds, activeRemoteSearch, searchResultLimit, foldersDoc)),
-    [list, workspaces, config, normalizedQuery, archivedSessionIds, activeRemoteSearch, searchResultLimit, foldersDoc],
-  )
-  const searchTree = useMemo<SearchTree | undefined>(
-    () => (searchMatches === undefined
-      ? undefined
-      : deriveSearchGroups(list, workspaces, config, searchMatches.matchedIds, archivedSessionIds, manual, searchMatches.snippetsBySession, statuses, foldersDoc)),
-    [list, workspaces, config, searchMatches, archivedSessionIds, manual, statuses, foldersDoc],
-  )
+
   // The "not classified yet" bucket leaves the tree and docks above the
   // default-workspace bar, so unsorted projects never take a tree slot.
   const { treeGroups, dockedCategory } = useMemo(() => splitDockedCategory(groups), [groups])
-  // Search keeps the dock too, but pruned to the matching rows: a bucket with no
-  // match is content, not a permanent anchor, so it simply does not show.
-  const searchDockCategory = useMemo<CategoryNode | undefined>(() => {
-    if (searchTree === undefined || searchMatches === undefined) return undefined
-    const docked = searchTree.categories.find(category => isDockedCategoryKey(category.key))
-    if (docked === undefined) return undefined
-    const workspaces = docked.workspaces.filter(workspace => workspaceHasMatchedSession(workspace, searchMatches.matchedIds))
-    return workspaces.length === 0 ? undefined : { ...docked, workspaces }
-  }, [searchTree, searchMatches])
-  // The results area must never repeat the docked bucket: drop it from the tree
-  // handed to SearchBody (the dock renders it instead).
-  const searchTreeForBody = useMemo<SearchTree | undefined>(
-    () => (searchTree === undefined
-      ? undefined
-      : { ...searchTree, categories: searchTree.categories.filter(category => !isDockedCategoryKey(category.key)) }),
-    [searchTree],
-  )
+
   // Quick panel (Ctrl+R): category label per grouped workspace id (the tree
   // derivation already resolved grouping; top-level workspaces stay absent).
   const categoryByWorkspace = useMemo(() => {
@@ -859,8 +737,7 @@ export function GroupsBrowser({
           if (reason instanceof FoldersConflictError) {
             // Keep the server state visible AND remember the user's unsaved
             // draft; never silently overwrite the draft or claim success.
-            foldersConfirmedRef.current = reason.current
-            setFoldersDoc(reason.current)
+            acceptFolders(reason.current)
             setFoldersConflict({ current: reason.current, draft: reason.attempted ?? draft })
             notifyFolder(t('folder.conflict'))
           } else {
@@ -972,24 +849,6 @@ export function GroupsBrowser({
     ...(target.recordId === '' ? {} : { recordId: target.recordId }),
   })
 
-  // SSH connections for the dialog's cloud section: read when the dialog opens,
-  // `null` when the remote-ssh plugin is absent (no cloud folders then), and an
-  // empty list when it is present but has no connection configured yet.
-  const [remoteProfiles, setRemoteProfiles] = useState<readonly RemoteProfileSummary[] | null>(null)
-  const [remoteProfilesError, setRemoteProfilesError] = useState<string | null>(null)
-  useEffect(() => {
-    if (foldersTarget === null) return
-    let cancelled = false
-    setRemoteProfilesError(null)
-    void listRemoteProfiles().then((profiles) => {
-      if (!cancelled) setRemoteProfiles(profiles)
-    }).catch((reason: unknown) => {
-      if (cancelled) return
-      setRemoteProfiles(null)
-      setRemoteProfilesError(reason instanceof Error ? reason.message : String(reason))
-    })
-    return () => { cancelled = true }
-  }, [foldersTarget])
 
   /**
    * Resolve the member workspace that owns one folder living OUTSIDE this
@@ -1025,19 +884,17 @@ export function GroupsBrowser({
     || (candidate.profileId !== undefined && candidate.remotePath !== undefined
       && findRemoteMember(entry, candidate.profileId, candidate.remotePath) !== undefined)
 
-  const addFolderTo = async (workspaceId: WorkspaceId): Promise<void> => {
-    if (foldersBusy) return
+  const addFolderTo = async (workspaceId: WorkspaceId, path: string): Promise<boolean> => {
+    if (foldersBusy) return false
     const workspace = workspaces.find(w => w.workspaceId === workspaceId)
-    if (workspace === undefined) return
+    if (workspace === undefined) return false
     setFoldersBusy(true)
     try {
       if (foldersRemoteBase === null) throw new Error(t('folder.notReady'))
-      const path = await pickDirectory()
-      if (path === null) return // cancelled
       const entry = entryFor(foldersDoc, workspaceId as string)
       if (effectiveFolders(workspace.path, entry).some(folder => samePath(folder, path))) {
         notifyFolder(t('folder.duplicate'))
-        return
+        return false
       }
       // The picked directory may BE a cloud folder (a registered SSH mirror): it
       // then joins the project as a cloud member, whichever side the project
@@ -1049,13 +906,13 @@ export function GroupsBrowser({
           && target.workspaceId !== (workspaceId as string)) {
           if (hasMemberClash(entry, target)) {
             notifyFolder(t('folder.duplicate'))
-            return
+            return false
           }
           writeFolderEntry(workspaceId, addMember(entry, remoteMember(target)))
-          return
+          return true
         }
         notifyFolder(t('folder.remoteNeedsSubpath'))
-        return
+        return false
       }
       // A folder outside this project's own tree becomes a member: its own
       // workspace is what makes it reachable for the agent, and a session started
@@ -1063,12 +920,14 @@ export function GroupsBrowser({
       // tree stay plain — one cheap cwd gesture, grouped under this project.
       if (!isUnderBase(path, workspace.path)) {
         writeFolderEntry(workspaceId, addMember(entry, await memberWorkspaceFor(workspaceId, path)))
-        return
+        return true
       }
       writeFolderEntry(workspaceId, addFolder(entry, path))
+      return true
     } catch (reason) {
       const detail = reason instanceof Error ? reason.message : String(reason)
       notifyFolder(`${t('folder.addError')}: ${detail}`)
+      return false
     } finally {
       setFoldersBusy(false)
     }
@@ -1115,10 +974,10 @@ export function GroupsBrowser({
         workspaces: { ...foldersDoc.workspaces, [workspaceId]: addMember(entry, member) },
       }
       // Like the subpath field: report success only once the overlay is durable.
-      setFoldersDoc(await saveFolders(next))
+      acceptFolders(await saveFolders(next))
       return true
     } catch (reason) {
-      if (reason instanceof FoldersConflictError) setFoldersDoc(reason.current)
+      if (reason instanceof FoldersConflictError) acceptFolders(reason.current)
       notifyFolder(`${t('folder.addError')}: ${reason instanceof Error ? reason.message : String(reason)}`)
       return false
     } finally {
@@ -1147,11 +1006,11 @@ export function GroupsBrowser({
       }
       // Do not report success or clear the input until both operations succeed.
       // A failed overlay save does NOT delete the newly created user directory.
-      setFoldersDoc(await saveFolders(next))
+      acceptFolders(await saveFolders(next))
       createdFolderPendingSave.current = null
       return true
     } catch (reason) {
-      if (reason instanceof FoldersConflictError) setFoldersDoc(reason.current)
+      if (reason instanceof FoldersConflictError) acceptFolders(reason.current)
       notifyFolder(`${t('folder.addError')}: ${reason instanceof Error ? reason.message : String(reason)}`)
       return false
     } finally {
@@ -1623,32 +1482,45 @@ export function GroupsBrowser({
     }
   }
 
-  /**
-   * Config page: name the new workspace, then file it under a group when one was
-   * chosen. With `gitUrl` the picked folder is the parent: the repository is
-   * cloned into it first and the workspace gets the cloned directory.
-   */
-  const createNamedWorkspace = async (input: { name: string; path: string; categoryKey?: string | undefined; gitUrl?: string | undefined }): Promise<void> => {
-    const name = input.name.trim()
-    if (name === '' || input.path === '') return
-    const gitUrl = input.gitUrl?.trim() ?? ''
-    const targetPath = gitUrl === ''
-      ? input.path
-      : (await cloneWorkspaceRepository(input.path, gitUrl, foldersRemoteBase)).path
-    const workspace = await createWorkspace({ path: targetPath })
-    if ((workspace.title ?? '').trim() !== name) await renameWorkspace(workspace.workspaceId, name)
+  const createNamedWorkspace = async (input: GroupRequest): Promise<void> => {
+    if (foldersPhase !== 'ready' || foldersSavingRef.current || foldersConflict) throw new Error(t('folder.notReady'))
     const categoryKey = input.categoryKey
+    if (categoryKey && !input.createCategory && !currentGrouping.current.groups.some(group => group.key === categoryKey)) {
+      throw new Error(t('manual.conflict'))
+    }
+    const { owner, sessionRoot, entry } = await prepareGroup(input, foldersRemoteBase, createDirectory, createWorkspace)
+    const workspaceId = owner.workspaceId as WorkspaceId
+    if (input.plans.length > 1) {
+      const doc = foldersConfirmedRef.current
+      const previous = doc.workspaces[owner.workspaceId]
+      if (previous && !sameGroup(previous, entry)) throw new Error(t('manual.conflict'))
+      if (!previous) {
+        try {
+          const stored = await saveFolders({ ...doc, workspaces: { ...doc.workspaces, [owner.workspaceId]: entry } })
+          acceptFolders(stored)
+        } catch (reason) {
+          if (reason instanceof FoldersConflictError) {
+            acceptFolders(reason.current)
+          }
+          throw reason
+        }
+      }
+    }
+    const title = workspaces.find(item => item.workspaceId === workspaceId)?.title ?? owner.title
+    if (title !== input.name) await renameWorkspace(workspaceId, input.name)
     if (categoryKey !== undefined) {
       // Use the returned ID: the workspace observable may not have caught up yet.
       const latest = currentGrouping.current
-      if (latest.manualSaving || !latest.groups.some(group => group.key === categoryKey)) {
+      const exists = latest.groups.some(group => group.key === categoryKey) || latest.manual.categories.includes(categoryKey)
+      if (latest.manualSaving || (!exists && !input.createCategory)) {
         throw new Error('The group changed while adding the workspace. Please retry from the target group.')
       }
-      const workspaceId = workspace.workspaceId as string
       const workspaceOrder = Object.fromEntries(Object.entries(latest.manual.workspaceOrder)
         .map(([key, ids]) => [key, ids.filter(id => id !== workspaceId)]))
       workspaceOrder[categoryKey] = [...(workspaceOrder[categoryKey] ?? []), workspaceId]
-      const next = { ...latest.manual, assignments: { ...latest.manual.assignments, [workspaceId]: categoryKey }, workspaceOrder }
+      const next = { ...latest.manual,
+        categories: exists ? latest.manual.categories : [...latest.manual.categories, categoryKey],
+        assignments: { ...latest.manual.assignments, [workspaceId]: categoryKey }, workspaceOrder }
       setManualSaving(true)
       try {
         await persistManual(next)
@@ -1657,7 +1529,7 @@ export function GroupsBrowser({
         setManualSaving(false)
       }
     }
-    startSession(workspace.workspaceId)
+    startSession(sessionRoot.workspaceId as WorkspaceId)
   }
 
   /** Config page: registered workspace folders, and where the inline browser starts. */
@@ -1863,18 +1735,8 @@ export function GroupsBrowser({
 
   const now = Date.now()
 
-  // Bottom-bar content. Idle: the default workspace with its real subtree.
-  // Searching: the pruned branch (matched sessions only), or the bare row when
-  // nothing matched —the results area never repeats this workspace.
-  const defaultBarNode = defaultWorkspace === undefined
-    ? undefined
-    : normalizedQuery === ''
-      ? defaultWorkspace
-      : (searchTree?.defaultWorkspace ?? withoutSessions(defaultWorkspace))
-
-  // Idle: the bucketed category as the tree derived it. Searching: the pruned
-  // bucket (matched rows only), absent when nothing matched.
-  const dockCategory = normalizedQuery === '' ? dockedCategory : searchDockCategory
+  const defaultBarNode = defaultWorkspace
+  const dockCategory = dockedCategory
 
   /**
    * One category section with every tree callback bound. Extracted so the docked
@@ -1965,49 +1827,13 @@ export function GroupsBrowser({
       />
       <div className="wgSectionHeader">
         {wide && <span className="wgSectionLabel">{t('section.workspaces')}</span>}
-        {wide && (
-          <div className={`wgSearch${searchExpanded ? ' wgSearchExpanded' : ''}`} ref={searchRoot}>
-            <button
-              type="button"
-              className="wgIconButton"
-              aria-label={t('search')}
-              onClick={() => { setSearchExpanded(true) }}
-            >
-              <IconSearchOutlineRegular size={searchExpanded ? 11 : 14} />
-            </button>
-            {searchExpanded && (
-              <input
-                ref={searchInput}
-                className="wgSearchInput"
-                type="text"
-                placeholder={t('search.placeholder')}
-                maxLength={SEARCH_QUERY_MAX_CODE_UNITS}
-                value={query}
-                autoFocus
-                onChange={(e) => { setQuery(sanitizeSearchQuery(e.target.value)) }}
-                onKeyDown={(e) => {
-                  if (e.key !== 'Escape') return
-                  setQuery('')
-                  setSearchExpanded(false)
-                }}
-              />
-            )}
-            {searchExpanded && (
-              <button
-                type="button"
-                className="wgIconButton"
-                aria-label={t('search.clear')}
-                onClick={(e) => {
-                  e.stopPropagation()
-                  setQuery('')
-                  setSearchExpanded(false)
-                }}
-              >
-                <IconCloseFillMedium />
-              </button>
-            )}
-          </div>
-        )}
+        <Tooltip label={searchHint} side="bottom" delayMs={500}>
+          <button type="button" className="wgIconButton" aria-label={t('quick.combined')}
+            {...quickSwitchTrigger(quickOpen, [quickKeys.aria, searchKeys.aria].filter(Boolean).join(' ') || undefined)}
+            onClick={() => setQuickOpen(true)}>
+            <IconSearchOutlineRegular size={wide ? 16 : 18} />
+          </button>
+        </Tooltip>
         <Tooltip label={t('config.open')} side="bottom" delayMs={500}>
           <button
             type="button"
@@ -2019,20 +1845,7 @@ export function GroupsBrowser({
           </button>
         </Tooltip>
       </div>
-      {!wide && (
-        <div className="wgSectionHeader">
-          <Tooltip label={t('search')}>
-            <button
-              type="button"
-              className="wgIconButton"
-              aria-label={t('search')}
-              onClick={() => { setSearchExpanded(true); expandSidebar() }}
-            >
-              <IconSearchOutlineRegular size={18} />
-            </button>
-          </Tooltip>
-        </div>
-      )}
+
 
       <div className="wgTreeBody">
         {foldersPhase === 'loading' && (
@@ -2075,21 +1888,7 @@ export function GroupsBrowser({
         {manualError !== null && (
           <div className="wgSearchStatus wgManualError" role="alert">{t('manual.saveError')}: {manualError}</div>
         )}
-        {foldersPhase !== 'ready' ? null : wide && normalizedQuery !== '' && searchTreeForBody !== undefined && searchMatches !== undefined ? (
-          <SearchBody
-            tree={searchTreeForBody}
-            matches={searchMatches}
-            status={activeRemoteSearch.status}
-            current={current}
-            now={now}
-            open={open}
-            t={t}
-          />
-        ) : (
-          /* The branch overlay lives beside the tree, not inside it: it measures
-             the rows and paints behind them, so it must share their box without
-             becoming a row itself (which would break role="tree" semantics and
-             the index-based measurement). */
+        {foldersPhase !== 'ready' ? null : (
           <div className="wgTreeWrap">
             <div className="wgList" role="tree" aria-label={t('section.workspaces')}>
             {/* The docked bucket and the pinned default workspace sit outside the
@@ -2417,11 +2216,11 @@ export function GroupsBrowser({
             remote={isRemoteWorkspace(workspace)}
             ownerRemotePath={foldersOwnerRemote}
             ownerProfileId={ownerProfileId}
-            profiles={remoteProfiles}
-            profilesError={remoteProfilesError}
+            workspacePaths={workspacePaths}
+            startPath={folderStartPath}
             knownWorkspaceIds={workspaces.map(w => w.workspaceId as string)}
             initialRemovePath={folderRemovalPath}
-            onAddFolder={() => { void addFolderTo(foldersTarget) }}
+            onAddFolder={path => addFolderTo(foldersTarget, path)}
             onAddRemote={(profileId, remotePath) => addRemoteFolderTo(foldersTarget, profileId, remotePath)}
             onAddSubpath={(relative) => addSubpathTo(foldersTarget, relative)}
             onSetRoot={(path) => { setFolderRoot(foldersTarget, path) }}
@@ -2507,6 +2306,7 @@ export function GroupsBrowser({
         categories={configCategories}
         takenNames={takenNames}
         workspaceNames={workspaceNames}
+        workspaceIds={workspaces.map(workspace => workspace.workspaceId)}
         busy={manualSaving || adding}
         onCreateCategory={createCategory}
         onCreateWorkspace={createNamedWorkspace}
@@ -2567,20 +2367,12 @@ export function GroupsBrowser({
         />
       )}
 
-      {/* Ctrl+R quick switch panel (conditionally mounted: fresh query per open). */}
       {quickOpen && (
-        <QuickPanel
-          onClose={() => { setQuickOpen(false) }}
-          list={list}
-          workspaces={visibleWorkspaces}
-          archivedSessionIds={archivedSessionIds}
-          categoryByWorkspace={categoryByWorkspace}
-          current={current}
-          startSession={startSession}
-          openSession={open}
-          now={now}
-          t={t}
-        />
+        <QuickPanel list={list} workspaces={workspaces} config={config} foldersDoc={foldersDoc}
+          archivedSessionIds={archivedSessionIds} current={current} absorbed={members.absorbed}
+          categoryByWorkspace={categoryByWorkspace} startSession={startSessionAtRoot}
+          searchSessions={searchSessions} searchResultLimit={searchResultLimit} open={open}
+          shortcutHint={shortcutHint} t={t} onClose={() => setQuickOpen(false)} />
       )}
     </div>
   )
@@ -2924,144 +2716,6 @@ function TopLevelSection({ topLevel, current, now, t, dragging, dragIndicator, t
           />
         </div>
       ))}
-    </div>
-  )
-}
-
-/**
- * Search hits inside one project. When the project owns extra folders the hits
- * keep their folder row (all expanded, since search prunes to matches) so a
- * match never loses the folder it came from.
- */
-function SearchSubtree({ workspace, current, now, open, t }: {
-  workspace: WorkspaceGroupNode
-  current: SessionId | undefined
-  now: number
-  open: (sessionId: SessionId) => void
-  t: GroupsBrowserProps['t']
-}) {
-  const folders = workspace.folders
-  if (folders === undefined) {
-    return (
-      <div role="group">
-        {workspace.sessions.map((session) => (
-          <SessionRow
-            key={session.id}
-            node={session}
-            currentId={current}
-            now={now}
-            t={t}
-            onOpen={open}
-            onRename={() => {}}
-            onFork={() => {}}
-            onArchive={() => {}}
-          />
-        ))}
-      </div>
-    )
-  }
-  return (
-    <div role="group">
-      {folders.map((folder) => (
-        <div key={folderKey(workspace.workspaceId, folder.path)} role="group">
-          <FolderRow
-            node={folder}
-            t={t}
-            onToggle={() => {}}
-            onNewSession={() => {}}
-            onSetRoot={() => {}}
-            onRemove={() => {}}
-          />
-          <div role="group">
-            {folder.sessions.map((session) => (
-              <SessionRow
-                key={session.id}
-                node={session}
-                nested
-                currentId={current}
-                now={now}
-                t={t}
-                onOpen={open}
-                onRename={() => {}}
-                onFork={() => {}}
-                onArchive={() => {}}
-              />
-            ))}
-          </div>
-        </div>
-      ))}
-    </div>
-  )
-}
-
-/**
- * Search body rendered as a three-level tree pruned to matched branches:
- * Only branches that contain a hit are rendered, which keeps a long list short. Reuses the same row components as
- * the idle tree, so search keeps the same folder hierarchy the user is used to.
- */
-/**
- * Search results, presentational only: the owner derives the tree and the
- * match set (so the pinned default-workspace bar can share that derivation).
- * This view never repeats the default workspace —tree.ts leaves it out of the
- * categories / top-level projections and hands it back as `tree.defaultWorkspace`.
- */
-function SearchBody({ tree, matches, status, current, now, open, t }: {
-  tree: SearchTree
-  matches: SearchMatchSet
-  status: RemoteSearchState['status']
-  current: SessionId | undefined
-  now: number
-  open: (sessionId: SessionId) => void
-  t: GroupsBrowserProps['t']
-}) {
-  const groups = tree.categories
-  const searchTopLevel = tree.topLevel
-  const pending = status === 'loading'
-  const failed = status === 'error'
-  return (
-    <div className="wgList" role="tree" aria-label={t('search.results.aria')}>
-      {groups.map((category) => (
-        <div key={category.key} role="group">
-          <CategoryRow node={category} t={t} onToggle={() => {}} />
-          <div role="group">
-            {category.workspaces.map((workspace) => (
-              <div key={workspace.workspaceId} role="group">
-                <WorkspaceRow
-                  node={workspace}
-                  t={t}
-                  onToggle={() => {}}
-                  onNewSession={() => {}}
-                  onRename={() => {}}
-                  onDelete={() => {}}
-                />
-                <SearchSubtree workspace={workspace} current={current} now={now} open={open} t={t} />
-              </div>
-            ))}
-          </div>
-        </div>
-      ))}
-      {searchTopLevel.map((workspace) => (
-        <div key={workspace.workspaceId} role="group">
-          <WorkspaceRow
-            node={workspace}
-            t={t}
-            flat
-            onToggle={() => {}}
-            onNewSession={() => {}}
-            onRename={() => {}}
-            onDelete={() => {}}
-          />
-          <SearchSubtree workspace={workspace} current={current} now={now} open={open} t={t} />
-        </div>
-      ))}
-      {pending && <div className="wgSearchStatus" role="status">{t('search.pending')}</div>}
-      {failed && <div className="wgSearchStatus" role="status">{t('search.unavailable')}</div>}
-      {!pending && groups.length === 0 && searchTopLevel.length === 0 && (
-        <div className="wgEmpty">{t('search.noMatches')}</div>
-      )}
-      {matches.hasMore && (
-        <div className="wgSearchStatus">{t('search.hasMore')}</div>
-      )}
     </div>
   )
 }

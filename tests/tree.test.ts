@@ -4,10 +4,6 @@
  * hide while empty, and top-level (ungrouped) workspaces render as separate
  * rows after the group folders (no "未分类" bucket).
  * Pure derivation (no DOM), fixtures cast to the runtime contract types.
- *
- * Every import reached from `tree.ts` is type-only except `indexSubagentDescendants`,
- * which lives in this package (`subagent-lineage.ts`) and needs no stub; the
- * fixtures carry no subagents.
  */
 import { describe, expect, it } from 'vitest'
 import type { SessionListState, SessionSummary } from '@deepseek-ai/dsh-api-session-controller/client'
@@ -62,6 +58,10 @@ it('selects the parent of a side session and omits nested rows from quick switch
   const [root, child, side] = list.ids
   Object.assign(list.byId[child!], { origin: 'subagent', parentId: root, running: true })
   Object.assign(list.byId[side!], { origin: 'side', parentId: child, running: true, retainedBy: { mainView: 1 } })
+  const [project] = deriveTopLevel(list, [workspace('w', '/w', 'W', ['root', 'child', 'side'])], [], CONFIG,
+    { expandedCategories: [], expandedWorkspaces: ['w'] }, { categories: [], assignments: {} })
+  expect(project?.sessions).toHaveLength(1)
+  expect(project?.sessions[0]?.running).toBe(false)
   expect(currentSessionId(list)).toBe(root)
   expect(allSessions(list, new Set(), root).map(row => row.id)).toEqual([root])
   expect(runningSessions(list, new Set())).toEqual([])

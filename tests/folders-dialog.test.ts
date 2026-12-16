@@ -10,6 +10,7 @@ vi.mock('@deepseek-ai/dsh-client-ui-primitives', () => ({
   Button: ({ children, variant: _variant, ...props }: any) => React.createElement('button', props, children),
   Modal: ({ children, footer }: { children: ReactNode; footer: ReactNode }) => React.createElement('div', null, children, footer),
   IconFolderOpenOutlineRegular: () => null,
+  IconFolderCloseMedium: () => null,
   IconTrashOutlineRegular: () => null,
 }))
 

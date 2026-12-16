@@ -18,10 +18,10 @@ function message(value: JsonObject | undefined): string {
         : 'Remote SSH request failed'
 }
 
-async function rpc(method: string, body: JsonObject, fetchImpl: typeof fetch): Promise<JsonObject | null> {
+async function rpc(method: string, body: JsonObject, fetchImpl: typeof fetch, timeout = 30000): Promise<JsonObject | null> {
   const response = await fetchImpl(`/remote-ssh/api/${method}`, {
     method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
-    body: JSON.stringify(body), cache: 'no-store', signal: AbortSignal.timeout(30000),
+    body: JSON.stringify(body), cache: 'no-store', signal: AbortSignal.timeout(timeout),
   })
   // Only catalog absence denotes an optional plugin not installed/running.
   if (response.status === 404 && method === 'listWorkspaces') return null
@@ -307,4 +307,16 @@ export async function cloneRemoteChild(parent: string, remote: RemoteFolderWorks
   }, fetchImpl)
   const created = await createRemoteFolder(remote.profileId, remotePath, undefined, fetchImpl)
   return { path: created.path, remote: true }
+}
+
+/** Create only the requested child. Never adopt an existing directory or register its parent. */
+export async function provisionRemoteDirectory(profileId: string, path: string, gitUrl?: string, fetchImpl: typeof fetch = fetch): Promise<void> {
+  if (!profileId.trim() || !path.startsWith('/') || /[\x00-\x1f]/u.test(path) || path.split('/').some(part => part === '..' || part === '.')) {
+    throw new Error('Expected an absolute SSH destination')
+  }
+  const target = shellWord(path)
+  const command = gitUrl === undefined
+    ? `mkdir -- ${target}`
+    : `test ! -e ${target} && test ! -L ${target} && git clone -- ${shellWord(gitUrl)} ${target}`
+  await rpc('remoteExec', { profileId, command }, fetchImpl, gitUrl ? 600000 : 30000)
 }

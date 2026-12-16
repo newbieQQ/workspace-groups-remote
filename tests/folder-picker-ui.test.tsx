@@ -113,3 +113,20 @@ describe('inline folder picker', () => {
     expect(container.querySelector('[role="alert"]')?.textContent).toContain('no permission to list')
   })
 })
+
+it('stages a cloud parent without registering it, and clears the selection on mode switch', async () => {
+  const onParent = vi.fn()
+  const methods: string[] = []
+  vi.stubGlobal('fetch', async (url: string) => {
+    if (url.startsWith('/workspace-groups/')) return Response.json(LISTINGS[url])
+    methods.push(url)
+    return Response.json({ ok: true, value: { ok: true, profiles: [{ id: 'p', name: 'Demo' }], entries: [], stdout: '/home/dev' } })
+  })
+  await mount({ asParent: true, onParent })
+  await click(button('云端'))
+  await click(button('选择此文件夹'))
+  expect(onParent).toHaveBeenLastCalledWith('/home/dev', 'p', 'Demo')
+  expect(methods.join()).not.toContain('createRemoteWorkspace')
+  await click(button('本地'))
+  expect(onParent).toHaveBeenLastCalledWith('')
+})

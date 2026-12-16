@@ -117,7 +117,7 @@ import {
 } from '@deepseek-ai/dsh-client-ui-primitives'
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots'
 import type { WorkspaceGroupsKey } from '../ui/locales.ts'
-import { SessionFlower } from './FlowerBranch.tsx'
+import { SessionFlower } from './SessionFlower.tsx'
 import { scienceIconNodes, type ScienceIconId } from '../icons/group-icons-science.tsx'
 import { lineIconNodes } from '../icons/group-icons-line.tsx'
 import { groupColorStyle, type GroupIconId, type LineIconId } from '../groups/types.ts'
@@ -149,9 +149,9 @@ function pendingState(status: SessionNode['pendingInteraction']): StateDotState 
 }
 
 /** Primary status dot state for a session row. */
-export function sessionDotState(node: Pick<SessionNode, 'pendingInteraction' | 'running' | 'runningSubagentCount' | 'completed'>): StateDotState {
+export function sessionDotState(node: Pick<SessionNode, 'pendingInteraction' | 'running' | 'completed'>): StateDotState {
   if (pendingState(node.pendingInteraction) !== undefined) return 'warning'
-  if (node.running || node.runningSubagentCount > 0) return 'ongoing'
+  if (node.running) return 'ongoing'
   return node.completed ? 'done' : 'done'
 }
 
@@ -362,12 +362,6 @@ export function CategoryRow({ node, t, onToggle, onAddWorkspace, addingWorkspace
       data-wg-category={node.key}
       data-wg-color={node.appearance?.color}
       style={groupColorStyle(node.appearance?.color) as CSSProperties | undefined}
-      /* Flower-branch hooks: a category row starts a group, so the stem kinks
-         here. Deliberately NOT marked active even when it contains the open
-         session — the session row below it carries that marker, and only one
-         row may claim it (see BRANCH_ACTIVE_ATTRIBUTE). */
-      data-wg-branch-row=""
-      data-wg-branch-group=""
       draggable={onDragStartCategory !== undefined}
       onClick={onToggle}
       onDragStart={onDragStartCategory}
@@ -487,15 +481,6 @@ export function WorkspaceRow({ node, t, onToggle, onNewSession, onRename, onDele
       role="treeitem"
       aria-expanded={node.expanded}
       data-wsid={node.workspaceId}
-      /* Branch hooks. A project row IS a branch point: it heads its own run of
-         session rows, so the stem kinks here and curves back in on the first
-         session beneath it. That gives the branch one kink per project, which is
-         the readable rhythm — a single top-level category would otherwise never
-         produce a kink at all.
-         Active is NOT set here: when this project holds the open session, the
-         session row itself carries the marker. */
-      data-wg-branch-row=""
-      data-wg-branch-group=""
       draggable
       onClick={onToggle}
       onDragStart={onDragStart}
@@ -610,9 +595,6 @@ export function FolderRow({ node, t, onToggle, onNewSession, onSetRoot, onRemove
       data-wg-row-folder=""
       data-wg-folder={node.path}
       {...(node.isRoot ? { 'data-wg-folder-root': '' } : {})}
-      /* Branch hook only (no group): a folder is a leaf branch point, its
-         sessions hang off it like a project's do. */
-      data-wg-branch-row=""
       onClick={onToggle}
     >
       <span className={`wgChevron${node.expanded ? ' wgChevronOpen' : ''}`}>
@@ -676,10 +658,6 @@ export function FolderRow({ node, t, onToggle, onNewSession, onSetRoot, onRemove
 /**
  * Children container for one folder's rows.
  *
- * Keeps the tree's `role="group"` semantics and gives the rows a single
- * positioned ancestor. It used to draw a per-folder guide rail; that is now the
- * flower branch's job (one continuous stem for the whole tree, see
- * `FlowerBranch.tsx`), so this is structure only.
  */
 export function TreeChildren({ children }: { children: ReactNode }) {
   return (
@@ -715,10 +693,6 @@ function prefersReducedMotion(): boolean {
  * animation and unmounts on its `animationend`. `prefers-reduced-motion`
  * unmounts synchronously instead — waiting for an `animationend` that CSS
  * disabled would leave the group stuck half-closed.
- *
- * The flower-branch overlay cannot follow a moving row box, so the animation
- * phase exposes `data-wg-animating` (styles.css fades the vine while it is
- * present).
  */
 export function RowGroup({ expanded, className, animate = true, children }: {
   expanded: boolean
@@ -760,7 +734,6 @@ export function RowGroup({ expanded, className, animate = true, children }: {
       role="group"
       className={classes}
       aria-hidden={!expanded}
-      {...(animating ? { 'data-wg-animating': '' } : {})}
       style={animating ? { pointerEvents: 'none' } : undefined}
       onAnimationEnd={onAnimationEnd}
     >
@@ -796,13 +769,11 @@ export function SessionRow({ node, currentId, now, t, onOpen, onRename, onFork, 
       className={`wgSessionRow${nested ? ' wgSessionNested' : ''}${selected ? ' wgSelected' : ''}${node.matched === true ? ' wgMatched' : ''}`}
       role="treeitem"
       aria-selected={selected}
-      data-wg-branch-row=""
-      {...(selected ? { 'data-wg-branch-active': '' } : {})}
       onClick={() => { onOpen(node.id) }}
     >
       <span className="wgStatusSlot">
         {selected
-          ? <SessionFlower spinning={node.running || node.runningSubagentCount > 0} />
+          ? <SessionFlower spinning={node.running} />
           : <StateDot state={sessionDotState(node)} />}
       </span>
       <span className="wgSessionTitle">{node.title}</span>

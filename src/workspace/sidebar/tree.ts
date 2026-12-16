@@ -15,7 +15,6 @@ import type { WorkspaceId, WorkspaceView } from '@deepseek-ai/dsh-api-workspace-
 // 与 SessionListState.current 同时移除，当前会话改由 `mainView` 保留位推导。
 import type { SessionStatus, SessionStatusSnapshot } from '@deepseek-ai/dsh-client-ui-session-status/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import { indexSubagentDescendants, type SubagentDescendantSummary } from './subagent-lineage.ts'
 import { isDefaultWorkspace } from '../groups/default-workspace.ts'
 import { categoryAppearance, effectiveCategories, orderedWorkspaceIds, resolveCategory } from '../groups/matcher.ts'
 import {
@@ -84,8 +83,6 @@ export interface SessionNode {
   blank: boolean
   pendingInteraction?: SessionPendingInteractionStatus
   running: boolean
-  /** Running descendants connected through uninterrupted subagent-origin lineage. */
-  runningSubagentCount: number
   /** Finished running while not selected and not yet opened (the green "done" reminder dot). */
   completed: boolean
   updatedAt: number
@@ -198,7 +195,6 @@ function sessionTitle(session: SessionSummary): string {
 
 function sessionNode(
   s: SessionSummary,
-  descendants: ReadonlyMap<SessionId, SubagentDescendantSummary>,
   statuses: SessionStatuses,
 ): SessionNode {
   // `SessionStatusSnapshot` is typed as ReadonlyMap, but the framework binds a
@@ -213,7 +209,6 @@ function sessionNode(
     title: sessionTitle(s),
     blank: s.blank,
     running: status?.running ?? s.running,
-    runningSubagentCount: descendants.get(s.id)?.runningCount ?? 0,
     completed: status?.completionUnread === true,
     updatedAt: s.updatedAt,
     ...(pending === undefined ? {} : { pendingInteraction: pending }),
@@ -225,7 +220,6 @@ function workspaceSessions(
   list: SessionListState,
   workspace: WorkspaceView,
   archived: ReadonlySet<SessionId>,
-  descendants: ReadonlyMap<SessionId, SubagentDescendantSummary>,
   statuses: SessionStatuses,
   current: SessionId | undefined,
 ): SessionNode[] {
@@ -234,7 +228,7 @@ function workspaceSessions(
     const summary = list.byId[id]
     if (summary === undefined) continue // account may lead the list pull; appears when the summary lands
     if (!sessionVisible(summary, current, archived)) continue
-    nodes.push(sessionNode(summary, descendants, statuses))
+    nodes.push(sessionNode(summary, statuses))
   }
   return nodes
 }
@@ -294,16 +288,15 @@ function sessionsWithMembers(
   workspace: WorkspaceView,
   members: readonly WorkspaceView[],
   archived: ReadonlySet<SessionId>,
-  descendants: ReadonlyMap<SessionId, SubagentDescendantSummary>,
   statuses: SessionStatuses,
   current: SessionId | undefined,
 ): SessionNode[] {
   if (members.length === 0) {
-    return workspaceSessions(list, workspace, archived, descendants, statuses, current)
+    return workspaceSessions(list, workspace, archived, statuses, current)
   }
-  const nodes = workspaceSessions(list, workspace, archived, descendants, statuses, current)
+  const nodes = workspaceSessions(list, workspace, archived, statuses, current)
   for (const member of members) {
-    nodes.push(...workspaceSessions(list, member, archived, descendants, statuses, current))
+    nodes.push(...workspaceSessions(list, member, archived, statuses, current))
   }
   return nodes
 }
@@ -457,7 +450,6 @@ export function deriveGroups(
   const expandedCategories = new Set(view.expandedCategories)
   const expandedWorkspaces = new Set(view.expandedWorkspaces)
   const collapsedFolders = new Set(view.collapsedFolders ?? [])
-  const descendants = indexSubagentDescendants(list.byId)
   const current = currentSessionId(list)
   const members = memberWorkspaces(workspaces, folders)
 
@@ -499,7 +491,7 @@ export function deriveGroups(
       const workspace = bucket.find(w => w.workspaceId === workspaceId)
       if (workspace === undefined) continue
       const ownerMembers = members.byOwner.get(workspace.workspaceId as string) ?? []
-      const sessions = sessionsWithMembers(list, workspace, ownerMembers, archived, descendants, statuses, current)
+      const sessions = sessionsWithMembers(list, workspace, ownerMembers, archived, statuses, current)
       const wsExpanded = expandedWorkspaces.has(workspace.workspaceId as string)
       const wsContainsCurrent = workspace.workspaceId === currentWorkspaceId
       const partitioned = applyFolders(
@@ -557,7 +549,6 @@ export function deriveTopLevel(
   const archived = new Set(archivedSessionIds)
   const expandedWorkspaces = new Set(view.expandedWorkspaces)
   const collapsedFolders = new Set(view.collapsedFolders ?? [])
-  const descendants = indexSubagentDescendants(list.byId)
   const current = currentSessionId(list)
   const members = memberWorkspaces(workspaces, folders)
   const currentWorkspaceId = current === undefined
@@ -577,7 +568,7 @@ export function deriveTopLevel(
     const workspace = workspaces.find(w => w.workspaceId === workspaceId)
     if (workspace === undefined) continue
     const ownerMembers = members.byOwner.get(workspaceId) ?? []
-    const sessions = sessionsWithMembers(list, workspace, ownerMembers, archived, descendants, statuses, current)
+    const sessions = sessionsWithMembers(list, workspace, ownerMembers, archived, statuses, current)
     const wsExpanded = expandedWorkspaces.has(workspaceId)
     const partitioned = applyFolders(
       workspace.workspaceId,
@@ -633,11 +624,10 @@ export function deriveDefaultWorkspace(
   const archived = new Set(archivedSessionIds)
   const expandedWorkspaces = new Set(view.expandedWorkspaces)
   const collapsedFolders = new Set(view.collapsedFolders ?? [])
-  const descendants = indexSubagentDescendants(list.byId)
   const current = currentSessionId(list)
   const members = memberWorkspaces(workspaces, folders)
   const ownerMembers = members.byOwner.get(workspace.workspaceId as string) ?? []
-  const sessions = sessionsWithMembers(list, workspace, ownerMembers, archived, descendants, statuses, current)
+  const sessions = sessionsWithMembers(list, workspace, ownerMembers, archived, statuses, current)
   const wsExpanded = expandedWorkspaces.has(workspace.workspaceId as string)
   const partitioned = applyFolders(
     workspace.workspaceId,
@@ -694,7 +684,6 @@ export function deriveSearchMatches(
   const q = query.trim().toLowerCase()
   if (q === '') return { matchedIds: new Set(), snippetsBySession: new Map(), hasMore: false }
   const archived = new Set(archivedSessionIds)
-  const descendants = indexSubagentDescendants(list.byId)
   const current = currentSessionId(list)
   const members = memberWorkspaces(workspaces, folders)
 
@@ -801,7 +790,6 @@ export function deriveSearchGroups(
   folders: FoldersDocument = EMPTY_FOLDERS_DOCUMENT,
 ): SearchTree {
   const archived = new Set(archivedSessionIds)
-  const descendants = indexSubagentDescendants(list.byId)
   const current = currentSessionId(list)
   const members = memberWorkspaces(workspaces, folders)
 
@@ -821,7 +809,7 @@ export function deriveSearchGroups(
         const summary = list.byId[id]
         if (summary === undefined || !matchedIds.has(id)) continue
         if (!sessionVisible(summary, current, archived)) continue
-        const node = sessionNode(summary, descendants, statuses)
+        const node = sessionNode(summary, statuses)
         const snippet = snippetsBySession?.get(id)
         nodes.push({
           ...node,

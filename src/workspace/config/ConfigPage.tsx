@@ -9,7 +9,7 @@
  * merged client entry published through `settings-bridge`.
  */
 import { useState, type CSSProperties } from 'react'
-import { Button, IconFolderCloseMedium, IconFolderOpenOutlineMedium, IconLinkOutlineMedium, IconSlidersTwoOutlineMedium, Modal } from '@deepseek-ai/dsh-client-ui-primitives'
+import { Button, IconFolderCloseMedium, IconFolderOpenOutlineMedium, IconSlidersTwoOutlineMedium, Modal } from '@deepseek-ai/dsh-client-ui-primitives'
 import {
   DEFAULT_CUSTOM_GROUP_COLOR,
   GROUP_COLORS,
@@ -24,13 +24,15 @@ import type { GroupsBrowserProps } from '../ui/contract.ts'
 import { IconPicker, iconLabel } from '../icons/IconPicker.tsx'
 import { LineGlyph } from '../icons/group-icons-line.tsx'
 import { FolderPicker } from '../directories/FolderPicker.tsx'
+import { folderPlan, GROUP_LIMIT, provisioned, registeredId, sameTarget, type FolderPlan, type GroupRequest, type ParentChoice } from './folder-group.ts'
+import { samePath } from '../folders/folders.ts'
 import type { WorkspaceGroupsKey } from '../ui/locales.ts'
 import { CategoryGlyph } from '../sidebar/rows.tsx'
 import { readSettingsSection } from '../../ssh/adapter/settings-bridge.ts'
 
 type Translate = GroupsBrowserProps['t']
 
-/** The three views, in tab order. */
+/** The views, in tab order. */
 export type ConfigView = 'category' | 'workspace' | 'settings'
 
 const VIEWS: readonly ConfigView[] = ['category', 'workspace', 'settings']
@@ -59,19 +61,6 @@ const COLOR_LABEL_KEYS: Record<GroupColor, WorkspaceGroupsKey> = {
   purple: 'color.purple',
   pink: 'color.pink',
   gray: 'color.gray',
-}
-
-/** https://, ssh:// or scp-style Git remote that carries an owner/repo path. */
-const GIT_SHAPE = /^(?:https?:\/\/|ssh:\/\/|git@)[^\s]+\/[^\s]+$/i
-/** A value that can only be a Git remote, never a workspace name. */
-const looksLikeGit = (value: string): boolean => /^(?:https?:\/\/|ssh:\/\/|git@)/i.test(value) || /\.git\/?$/i.test(value)
-/** Last path segment of a Git remote, without the `.git` suffix. */
-const repoName = (value: string): string => (value.trim().split(/[?#]/)[0] ?? '').replace(/\.git\/?$/i, '').replace(/\/+$/, '').split(/[/:]/).pop() ?? ''
-
-/** `<folder>/<name>` for display, with the separator the folder path already uses. */
-const joinDisplay = (folder: string, name: string): string => {
-  const base = folder.trim().replace(/[\\/]+$/, '')
-  return `${base}${folder.includes('\\') && !folder.includes('/') ? '\\' : '/'}${name}`
 }
 
 const errorText = (reason: unknown): string => reason instanceof Error ? reason.message : String(reason)
@@ -105,16 +94,12 @@ export interface ConfigPageProps {
   takenNames: ReadonlySet<string>
   /** Titles of the registered workspaces (duplicate-name check). */
   workspaceNames: readonly string[]
+  workspaceIds: readonly string[]
   /** An overlay write is in flight. */
   busy: boolean
   /** Create a category with its first appearance; rejects with a readable reason. */
   onCreateCategory: (input: { name: string; color?: GroupColorValue | undefined; icon?: string | undefined }) => Promise<void>
-  /**
-   * Create a workspace with the given title in `path`; rejects with a readable reason.
-   * With `gitUrl` set, `path` is the parent folder: the repository is cloned into
-   * `<path>/<repo name>` first and the workspace gets the cloned directory.
-   */
-  onCreateWorkspace: (input: { name: string; path: string; categoryKey?: string | undefined; gitUrl?: string | undefined }) => Promise<void>
+  onCreateWorkspace: (input: GroupRequest) => Promise<void>
   /** Paths of the registered workspaces (the inline folder picker marks and refuses duplicates). */
   workspacePaths: readonly string[]
   /** Where the inline folder browser starts ('' = the home directory). */
@@ -143,9 +128,12 @@ export function ConfigPage(props: ConfigPageProps) {
 
   // ---- add workspace --------------------------------------------------------
   const [wsName, setWsName] = useState('')
-  const [wsGit, setWsGit] = useState('')
+  const [plans, setPlans] = useState<FolderPlan[]>([])
+  const [rootPlan, setRootPlan] = useState<FolderPlan>()
+  const [adding, setAdding] = useState(false)
+  const [source, setSource] = useState('')
+  const [parent, setParent] = useState<ParentChoice>({ path: '' })
   const [wsCategory, setWsCategory] = useState('')
-  const [wsPath, setWsPath] = useState('')
   const [wsError, setWsError] = useState<string | null>(null)
   const [wsBusy, setWsBusy] = useState(false)
 
@@ -160,13 +148,40 @@ export function ConfigPage(props: ConfigPageProps) {
   const customColorInput = customColorActive ? color : customColorPick
 
   const wsNameTrimmed = wsName.trim()
-  const wsGitTrimmed = wsGit.trim()
-  const wsNameIssue = wsNameTrimmed === ''
-    ? null
-    : workspaceNames.some(existing => existing === wsNameTrimmed) ? t('config.ws.nameDuplicate') : null
-  const wsGitIssue = wsGitTrimmed !== '' && !GIT_SHAPE.test(wsGitTrimmed) ? t('config.ws.gitInvalid') : null
-  const wsBlocked = busy || wsBusy || wsNameTrimmed === '' || wsNameIssue !== null || wsGitIssue !== null || wsPath === ''
-  const wsCloneName = wsGitTrimmed === '' ? '' : repoName(wsGitTrimmed)
+  const locked = busy || wsBusy
+  const duplicate = workspaceNames.some((name, i) => name === wsNameTrimmed && !plans.some(plan => registeredId(plan) === props.workspaceIds[i]))
+  const categoryName = wsCategory.trim()
+  const category = categories.find(item => item.label === categoryName || item.key === categoryName)
+  const invalidCategory = categoryName === UNCATEGORIZED_LABEL || categoryName === '__proto__'
+  const wsBlocked = invalidCategory || locked || adding || !wsNameTrimmed || duplicate || !plans.length
+  let draft: FolderPlan | undefined
+  let issue = ''
+  if (source.trim()) {
+    try {
+      draft = folderPlan(source, parent)
+      if (parent.path && plans.some(item => sameTarget(item, draft!))) issue = t('folder.duplicate')
+      if (parent.path && !parent.profileId && props.workspacePaths.some(path => samePath(path, draft!.target))) issue = t('config.ws.pathDuplicate')
+    } catch (reason) {
+      issue = t(errorText(reason) === 'git' ? 'config.ws.gitInvalid' : 'config.ws.bad')
+    }
+  }
+  const resetSource = () => {
+    setSource('')
+    setParent({ path: '' })
+    setAdding(false)
+  }
+  const enqueue = () => {
+    if (!draft || !parent.path || issue || locked || plans.length >= GROUP_LIMIT) return
+    if (!wsNameTrimmed) setWsName(draft.name)
+    if (!plans.length) setRootPlan(draft)
+    setPlans([...plans, draft])
+    resetSource()
+  }
+  const removePlan = (item: FolderPlan) => {
+    const next = plans.filter(plan => plan !== item)
+    setPlans(next)
+    if (rootPlan === item) setRootPlan(next[0])
+  }
 
   const submitCategory = async (): Promise<void> => {
     if (catBlocked) return
@@ -191,39 +206,22 @@ export function ConfigPage(props: ConfigPageProps) {
     try {
       await props.onCreateWorkspace({
         name: wsNameTrimmed,
-        path: wsPath,
-        categoryKey: wsCategory === '' ? undefined : wsCategory,
-        gitUrl: wsGitTrimmed === '' ? undefined : wsGitTrimmed,
+        plans,
+        root: rootPlan ? plans.indexOf(rootPlan) : 0,
+        categoryKey: category?.key ?? (categoryName || undefined),
+        createCategory: !!categoryName && !category && !takenNames.has(categoryName),
       })
       setWsName('')
-      setWsGit('')
+      setPlans([])
+      setRootPlan(undefined)
       setWsCategory('')
-      setWsPath('')
       // The new session starts behind this dialog: get out of its way.
       props.onClose()
     } catch (reason) {
-      setWsError(errorText(reason))
+      setWsError([errorText(reason), plans.some(provisioned) ? t('config.ws.partial') : ''].join(' ').trim())
     } finally {
       setWsBusy(false)
     }
-  }
-
-  /** A pasted Git remote is never a workspace name: it belongs to the Git field. */
-  const onNameChange = (value: string): void => {
-    if (looksLikeGit(value)) {
-      setWsGit(value)
-      setWsName(repoName(value))
-      return
-    }
-    setWsName(value)
-  }
-
-  /** Filling the Git field names the workspace after the repository while the name is free. */
-  const onGitChange = (value: string): void => {
-    const previousAuto = repoName(wsGit)
-    setWsGit(value)
-    const next = repoName(value)
-    if (next !== '' && (wsNameTrimmed === '' || wsName === previousAuto)) setWsName(next)
   }
 
   const settings = readSettingsSection()
@@ -232,7 +230,7 @@ export function ConfigPage(props: ConfigPageProps) {
   return (
     <Modal
       open={open}
-      onClose={onClose}
+      onClose={() => { if (!wsBusy) onClose() }}
       closeLabel={t('close')}
       title={t('config.title')}
       className="wgConfigDialog"
@@ -247,7 +245,7 @@ export function ConfigPage(props: ConfigPageProps) {
               role="tab"
               aria-pressed={view === entry}
               className={`wgConfigTab${view === entry ? ' wgConfigTabActive' : ''}`}
-              onClick={() => { onViewChange(entry) }}
+              disabled={wsBusy} onClick={() => { onViewChange(entry) }}
             >
               <span className="wgConfigTabIcon" aria-hidden="true">{VIEW_ICONS[entry]}</span>
               {t(VIEW_LABEL_KEYS[entry])}
@@ -380,81 +378,74 @@ export function ConfigPage(props: ConfigPageProps) {
 
         {/* ---------------- add workspace ---------------- */}
         <div className="wgConfigView" hidden={view !== 'workspace'}>
-          <div className="wgConfigField">
-            <div className="wgConfigLabel">
-              <span>{t('config.ws.name')}</span>
-              <span className="wgConfigLabelHint">{t('config.ws.nameHint')}</span>
-            </div>
-            <div className="wgConfigInput">
-              <span className="wgConfigInputIcon"><CategoryGlyph icon="tag" /></span>
-              <input
-                className="wgRenameInput"
-                value={wsName}
-                aria-label={t('config.ws.name')}
-                placeholder={t('config.ws.namePlaceholder')}
-                onChange={(e) => { onNameChange(e.target.value); setWsError(null) }}
-                onKeyDown={(e) => { if (e.key === 'Enter') void submitWorkspace() }}
-              />
-            </div>
-            {wsNameIssue !== null && <div className="wgAddError" role="alert">{wsNameIssue}</div>}
+          <div className="wgIdentityRow">
+            <label className="wgConfigField">
+              <span className="wgConfigLabel">{t('config.ws.groupName')}</span>
+              <span className="wgConfigInput">
+                <span className="wgConfigInputIcon"><CategoryGlyph icon="tag" /></span>
+                <input
+                  className="wgRenameInput"
+                  disabled={wsBusy} value={wsName}
+                  aria-label={t('config.ws.groupName')}
+                  placeholder={t('config.ws.namePlaceholder')}
+                  onChange={(e) => { setWsName(e.target.value); setWsError(null) }}
+                  onKeyDown={(e) => { if (e.key === 'Enter') void submitWorkspace() }}
+                />
+              </span>
+            </label>
+            <label className="wgConfigField">
+              <span className="wgConfigLabel">{t('config.ws.category')}</span>
+              <input className="wgRenameInput" list="wgCategoryChoices" autoComplete="off"
+                aria-label={t('config.ws.category')} placeholder={t('config.ws.categoryHint')}
+                disabled={wsBusy} value={wsCategory}
+                onChange={e => { setWsCategory(e.target.value); setWsError(null) }} />
+              <datalist id="wgCategoryChoices">
+                {categories.map(item => <option key={item.key} value={item.label} />)}
+              </datalist>
+            </label>
           </div>
+          {duplicate && <div className="wgAddError" role="alert">{t('config.ws.nameDuplicate')}</div>}
+          {invalidCategory && <div className="wgAddError" role="alert">{t('group.nameReserved')}</div>}
           <div className="wgConfigField">
-            <div className="wgConfigLabel">
-              <span>{t('config.ws.git')}</span>
-              <span className="wgConfigLabelHint">{t('config.ws.gitLabelHint')}</span>
+            <div className="wgConfigLabel">{t('config.ws.sources')}</div>
+            <div className="wgSourceList">
+              {plans.map(item => (
+                <div className="wgSourceRow" key={JSON.stringify([item.parent.profileId, item.target])}>
+                  <IconFolderCloseMedium />
+                  <div className="wgSourceName"><strong>{item.name}</strong>
+                    <small title={item.target}>{t(provisioned(item) ? 'config.ws.done' : item.gitUrl ? 'config.ws.gitPlan' : 'config.ws.new')} · {item.parent.label || t('config.ws.folderLocal')} · {item.target}</small>
+                  </div>
+                  {plans.length > 1 && <button type="button" className="wgSmallAction" disabled={locked} aria-pressed={rootPlan === item} onClick={() => setRootPlan(item)}>
+                    {t(rootPlan === item ? 'folder.rootBadge' : 'folder.setRoot')}
+                  </button>}
+                  <button type="button" className="wgSmallAction" aria-label={`${t('folder.remove')} ${item.target}`} disabled={locked} onClick={() => removePlan(item)}>×</button>
+                </div>
+              ))}
+              <button type="button" className="wgSourceAdd" disabled={locked || plans.length >= GROUP_LIMIT} aria-expanded={adding}
+                onClick={() => { setWsError(null); if (adding) resetSource(); else setAdding(true) }}>
+                {plans.length >= GROUP_LIMIT ? t('config.ws.limit') : `＋ ${t('folder.add')}`}
+              </button>
             </div>
-            <div className="wgConfigInput">
-              <span className="wgConfigInputIcon"><IconLinkOutlineMedium /></span>
-              <input
-                className="wgRenameInput wgConfigMono"
-                value={wsGit}
-                aria-label={t('config.ws.git')}
-                placeholder={t('config.ws.gitPlaceholder')}
-                onChange={(e) => { onGitChange(e.target.value) }}
-                onKeyDown={(e) => { if (e.key === 'Enter') void submitWorkspace() }}
-              />
-            </div>
-            {wsGitIssue !== null && <div className="wgAddError" role="alert">{wsGitIssue}</div>}
-            <div className="wgConfigHint">{t('config.ws.gitHint')}</div>
           </div>
-          <div className="wgConfigField">
-            <div className="wgConfigLabel">
-              <span>{t('config.ws.category')}</span>
-              <span className="wgConfigLabelHint">{t('config.ws.categoryHint')}</span>
+          {adding && <div className="wgConfigField wgSourceForm">
+            <input id="wgNewSource" aria-label={t('config.ws.child')} placeholder={t('config.ws.child')} autoFocus className="wgRenameInput" value={source} onChange={e => setSource(e.target.value)} />
+            <div className="wgConfigLabel">{t('config.ws.parent')}</div>
+            <FolderPicker asParent value={parent.path} onChange={path => setParent({ path })}
+              onParent={(path, profileId, label) => setParent({ path, profileId, label })}
+              workspacePaths={props.workspacePaths} startPath={props.folderStartPath} disabled={locked} t={t} />
+            {issue && <div className="wgAddError" role="alert">{issue}</div>}
+            <div className="wgConfigFoot">
+              <span className="wgConfigHint">{parent.path && !issue ? draft?.target ?? parent.path : ''}</span>
+              <span className="wgConfigSpacer" />
+              <Button variant="outline" onClick={resetSource}>{t('cancel')}</Button>
+              <Button variant="primary" disabled={!parent.path || !draft || !!issue || locked} onClick={enqueue}>{t(draft?.gitUrl ? 'config.ws.queue' : 'config.ws.join')}</Button>
             </div>
-            <select
-              className="wgRenameInput wgConfigSelect"
-              value={wsCategory}
-              aria-label={t('config.ws.category')}
-              onChange={(e) => { setWsCategory(e.target.value) }}
-            >
-              <option value="">{t('config.ws.categoryNone')}</option>
-              {categories.map(item => <option key={item.key} value={item.key}>{item.label}</option>)}
-            </select>
-          </div>
-          <div className="wgConfigField">
-            <div className="wgConfigLabel">
-              <span>{t(wsGitTrimmed === '' ? 'config.ws.folder' : 'config.ws.folderParent')}</span>
-              <span className="wgConfigLabelHint">{t('config.ws.folderHint')}</span>
-            </div>
-            <FolderPicker
-              value={wsPath}
-              onChange={(path) => { setWsPath(path); setWsError(null) }}
-              asParent={wsGitTrimmed !== ''}
-              workspacePaths={props.workspacePaths}
-              startPath={props.folderStartPath}
-              disabled={busy || wsBusy}
-              t={t}
-            />
-            {wsCloneName !== '' && wsPath !== '' && (
-              <div className="wgConfigHint">{t('config.ws.cloneTarget').replace('{path}', joinDisplay(wsPath, wsCloneName))}</div>
-            )}
-          </div>
+          </div>}
           <div className="wgConfigFoot">
-            <span className="wgConfigHint">{t('config.ws.footHint')}</span>
+            <span className="wgConfigHint">{t('config.ws.help')}</span>
             <span className="wgConfigSpacer" />
             <Button variant="primary" disabled={wsBlocked} onClick={() => { void submitWorkspace() }}>
-              {wsBusy ? t(wsGitTrimmed === '' ? 'config.ws.creating' : 'config.ws.cloning') : t('config.ws.create')}
+              {wsBusy ? t('config.ws.creating') : t('config.ws.make')}
             </Button>
           </div>
           {wsError !== null && <div className="wgAddError" role="alert">{wsError}</div>}

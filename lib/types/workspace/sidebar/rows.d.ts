@@ -20,7 +20,7 @@ export declare const DND_CATEGORY_TYPE = "application/x-dsh-workspace-groups-cat
 /** Whether a drag carries any of the plugin's payloads (drop targets accept both). */
 export declare function hasPluginDragType(types: DOMStringList | readonly string[]): boolean;
 /** Primary status dot state for a session row. */
-export declare function sessionDotState(node: Pick<SessionNode, 'pendingInteraction' | 'running' | 'runningSubagentCount' | 'completed'>): StateDotState;
+export declare function sessionDotState(node: Pick<SessionNode, 'pendingInteraction' | 'running' | 'completed'>): StateDotState;
 /** Compact relative time ("now"/"5min"/"3h"/"2d"/"4mo"/"1y"). */
 export declare function relativeTimeLabel(updatedAt: number, now: number): string;
 /** Drop-target props shared by category and workspace rows (all optional). */
@@ -116,10 +116,6 @@ export declare function FolderRow({ node, t, onToggle, onNewSession, onSetRoot, 
 /**
  * Children container for one folder's rows.
  *
- * Keeps the tree's `role="group"` semantics and gives the rows a single
- * positioned ancestor. It used to draw a per-folder guide rail; that is now the
- * flower branch's job (one continuous stem for the whole tree, see
- * `FlowerBranch.tsx`), so this is structure only.
  */
 export declare function TreeChildren({ children }: {
     children: ReactNode;
@@ -133,10 +129,6 @@ export declare function TreeChildren({ children }: {
  * animation and unmounts on its `animationend`. `prefers-reduced-motion`
  * unmounts synchronously instead — waiting for an `animationend` that CSS
  * disabled would leave the group stuck half-closed.
- *
- * The flower-branch overlay cannot follow a moving row box, so the animation
- * phase exposes `data-wg-animating` (styles.css fades the vine while it is
- * present).
  */
 export declare function RowGroup({ expanded, className, animate, children }: {
     expanded: boolean;

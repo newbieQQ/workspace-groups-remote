@@ -2,7 +2,7 @@
 
 工作区管理是主功能。SSH 负责连接、远程文件操作和设置。二者按源码目录分开维护，仍由同一个 DSH 插件加载。
 
-[宿主接口与存储](Host.md) · [构建和扩展](Development.md) · [用户手册](../README_ZH.md)
+[SSH 上游对比](SSH-Upstream.md) · [原生 SSH 接入方案](NativeSSH.md) · [文件夹组升级与恢复](FolderGroupUpgrade.md) · [宿主接口与存储](Host.md) · [构建和扩展](Development.md) · [用户手册](../README_ZH.md)
 
 ## 按功能查找
 

@@ -292,11 +292,11 @@ const TRANSFORMS = [
     freshnessCache = { file: file, data: data };`],
   ['patch 8a: remote stat at nanosecond resolution',
     '  try { r = await runner(p, "stat -c\'%s %Y\' " + shellQuotePath(remotePath), undefined, 65536, false); } catch (e) {',
-    '  try { r = await runner(p, "stat -c\'%s %Y %N\' " + shellQuotePath(remotePath), undefined, 65536, false); } catch (e) {'],
+    '  try { r = await runner(p, "stat -c\'%s %.9Y\' " + shellQuotePath(remotePath), undefined, 65536, false); } catch (e) {'],
   ['patch 8b: stamp carries the nanosecond fraction',
     `  const m = /^(\\d+)\\s+(\\d+)$/.exec(out);
   if (r && r.ok && m) return { ok: true, exists: true, stamp: m[1] + ":" + m[2], err: "" };`,
-    `  const m = /^(\\d+)\\s+(\\d+)(?:\\s+(\\d+))?$/.exec(out);
+    `  const m = /^(\\d+)\\s+(\\d+)(?:\\.(\\d+))?$/.exec(out);
   if (r && r.ok && m) return { ok: true, exists: true, stamp: m[1] + ":" + m[2] + (m[3] ? "." + m[3] : ""), err: "" };`],
   ['patch 8c: verdict tolerates pre-upgrade second-resolution stamps',
     `  if (before && before.ok && before.exists) {
@@ -366,7 +366,29 @@ function countOccurrences(text, needle) {
   return count
 }
 
+// Selected host changes from ZhangFengshun/dsh-remote-ssh 2.4.57,
+// 78b908d6ccf1fdac183fc6770458489779587411. Apply before local safeguards.
+// Only accept exact hunks at the pinned vendor offsets. No git executable required.
+function applyBackport(source) {
+  const patch = readFileSync(new URL('./remote-ssh-backport.patch', import.meta.url), 'utf8')
+  const lines = source.replace(/\r\n/g, '\n').split('\n')
+  for (const hunk of patch.replace(/\r\n/g, '\n').trimEnd().split(/(?=^@@ -)/m).reverse()) {
+    const [header, ...body] = hunk.split('\n')
+    const [, start, before, after] = /^@@ -(\d+),(\d+) \+\d+,(\d+) @@/.exec(header)
+    if (body.at(-1) === '') body.pop()
+    const oldLines = body.filter(line => !line.startsWith('+')).map(line => line.slice(1))
+    const newLines = body.filter(line => !line.startsWith('-')).map(line => line.slice(1))
+    if (oldLines.length !== Number(before) || newLines.length !== Number(after) ||
+        oldLines.some((line, i) => line !== lines[start - 1 + i])) {
+      throw new Error('remote-ssh backport mismatch at ' + header)
+    }
+    lines.splice(start - 1, oldLines.length, ...newLines)
+  }
+  return lines.join('\n')
+}
+
 function applyPatch(source) {
+  source = applyBackport(source)
   if (countOccurrences(source, RUNREMOTE_ANCHOR) !== 1) {
     throw new Error('patch-remote-ssh: runRemote anchor not found exactly once — upstream changed, re-check the patch')
   }
@@ -388,7 +410,7 @@ function applyPatch(source) {
   for (const bad of gone) {
     if (out.includes(bad)) throw new Error('patch-remote-ssh: vulnerable form still present after patching: ' + bad)
   }
-  const present = ['resolveRemoteCanonical', 'targetResolved.ok', '无法确认远端路径是否重复', 'existing && existing.title', 'head.concat(opts, ["--", target])', '"sshpass", "-e"', 'StrictHostKeyChecking=accept-new', 'inMirrorRoot', 'base64 -d', 'foldedParts', '写回护栏无法确认，本次不推送', 'upstream internals changed (runRemote / shellQuotePath not found)', 'findEscapingLink', 'renameSync(tmpFile, file)', "%s %Y %N", 'startsWith(prev + ".")', 'foldCase', 'dirname(dir) === join(homedir()']
+  const present = ['resolveRemoteCanonical', 'targetResolved.ok', '无法确认远端路径是否重复', 'existing && existing.title', 'head.concat(opts, ["--", target])', '"sshpass", "-e"', 'StrictHostKeyChecking=accept-new', 'inMirrorRoot', 'base64 -d', 'foldedParts', '写回护栏无法确认，本次不推送', 'upstream internals changed (runRemote / shellQuotePath not found)', 'findEscapingLink', 'renameSync(tmpFile, file)', "%s %.9Y", 'startsWith(prev + ".")', 'foldCase', 'dirname(dir) === join(homedir()']
   for (const good of present) {
     if (!out.includes(good)) throw new Error('patch-remote-ssh: expected patched form missing: ' + good)
   }

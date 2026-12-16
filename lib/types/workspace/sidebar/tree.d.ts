@@ -33,8 +33,6 @@ export interface SessionNode {
     blank: boolean;
     pendingInteraction?: SessionPendingInteractionStatus;
     running: boolean;
-    /** Running descendants connected through uninterrupted subagent-origin lineage. */
-    runningSubagentCount: number;
     /** Finished running while not selected and not yet opened (the green "done" reminder dot). */
     completed: boolean;
     updatedAt: number;

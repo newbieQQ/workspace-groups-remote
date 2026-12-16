@@ -341,13 +341,13 @@ console.log('freshness: nanosecond stamps + legacy tolerance + escaping links')
   const syncErrText = new Function(grabFunction('syncErrText') + '\nreturn syncErrText;')()
   const remoteMtimeInfo = new Function('shellQuotePath', 'syncErrText',
     grabFunction('remoteMtimeInfo') + '\nreturn remoteMtimeInfo;')(shellQuotePath, syncErrText)
-  const runnerNs = async () => ({ ok: true, stdout: '10 100 123456789\n', stderr: '', error: '' })
+  const runnerNs = async () => ({ ok: true, stdout: '10 100.123456789\n', stderr: '', error: '' })
   const infoNs = await remoteMtimeInfo(runnerNs, {}, '/srv/f')
   check(infoNs.ok && infoNs.stamp === '10:100.123456789', 'F4: remote stat carries nanoseconds into the stamp')
   let statCmd = ''
-  const runnerCap = async (p, cmd) => { statCmd = cmd; return { ok: true, stdout: '1 2 3\n', stderr: '', error: '' } }
+  const runnerCap = async (p, cmd) => { statCmd = cmd; return { ok: true, stdout: '1 2.000000003\n', stderr: '', error: '' } }
   await remoteMtimeInfo(runnerCap, {}, '/srv/f')
-  check(statCmd.includes("%s %Y %N"), 'F5: the stat command asks for the nanosecond field')
+  check(statCmd.includes("%s %.9Y"), 'F5: the stat command asks for the nanosecond field')
 
   const findEscapingLink = new Function('resolvePath', 'readdirSync', 'readlinkSync', 'join',
     grabFunction('findEscapingLink') + '\nreturn findEscapingLink;')(
@@ -396,6 +396,94 @@ console.log('client factory transform (settings face)')
   check(generated.includes('locale: settingsLocale'), 'settings entry declares the compose-provided namespace')
   const vendoredClient = readFileSync(join(root, 'vendor/dsh-remote-ssh/lib/client.js'), 'utf8')
   check(!vendoredClient.includes('compose.createSettingsSection'), 'vendored client stays pristine')
+}
+
+
+// Exercise the built routes with a stub transport and real path, cache and protocol helpers.
+{
+  const profile = { id: 'one', host: 'mock' }
+  const remote = { profile, ws: { mirrorPath: '/mirror' }, remoteInfo: { remotePath: '/srv' }, remoteDir: '/srv' }
+  const commands = []
+  let content = 'abc'
+  const deps = {
+    join, shellQuotePath, createHash: (await import('node:crypto')).createHash,
+    requestTrust: () => 'ok', readJsonBody: req => req.payload, gitContextOf: () => remote,
+    matchRemoteWorkspace: () => remote.ws, readRemoteInfoSync: () => remote.remoteInfo, getProfile: () => profile,
+    mediaTypeForPath: () => 'image/png',
+    writeJson: (res, code, body) => Object.assign(res, { code, body }),
+    writeOk: (res, body) => Object.assign(res, { code: 200, body }),
+    graphRemoteIo: r => r.remoteDir, historyRemoteIo: r => r.remoteDir,
+    gitGraphPage: (_, dir) => dir, gitHistoryPage: (_, dir) => dir,
+    runGitRemote: (_, dir, args) => {
+      commands.push([dir, ...args])
+      if (args[0] === 'rev-parse') throw new Error('empty directory')
+      if (args[0] === 'show') return ['123456789', 'abc def', 'author', 'date', 'subject', 'HEAD -> main', 'body'].join('\0')
+      return dir
+    },
+    runPooled: async (_, cmd) => {
+      commands.push(cmd)
+      if (cmd.includes('dirs=(.)')) return { ok: true, stdout: '@@REPO@@a\n@@REPO@@sub/b c\n@@REPO@@../out\n' }
+      if (cmd.includes('rev-parse')) return { ok: true, stdout: cmd.includes('/srv/a') ? '@@DSH_GS@@ STATUS none' : '@@DSH_GS@@ NOTREPO' }
+      return { ok: true, stdout: '__DSH_ST__3:123\n' + Buffer.from(content).toString('base64') }
+    }
+  }
+  const helpers = [
+    'localToRemote', 'sidebarEntriesFrom', 'profileKey', 'cacheEpoch', 'bumpCacheEpoch', 'lruGet', 'lruPut',
+    'normalizeCachePath', 'posixDirname', 'invalidateRemoteCaches', 'invalidateTreeCache', 'invalidateReadCache',
+    'bytesCacheKey', 'bytesCacheGet', 'bytesCachePut', 'bytesCacheDrop', 'parseStatFrame', 'sanitizeErrLine',
+    'remoteFetchBytes', 'buildFetchBytesCommand', 'handleSidebarFile', 'buildRepoScanCommand', 'parseRepoScanOutput',
+    'repoDiscoveryCached', 'discoverRemoteRepoRoots', 'selectedRemoteDirOf', 'mirrorRootOf', 'statusSections',
+    'gitStatusRemote', 'interceptGitHandler', 'decorationNamesOf', 'parseCommitInfoOutput'
+  ]
+  const constants = src.match(/^ *const (?:GIT_DISCOVERY_\w+|GIT_STATUS_CACHE_\w+|BYTES_CACHE_\w+|GIT_READ_ENV|REMOTE_DOWNLOAD_LIMIT|STATUS_MARK|DSH_ST_MARK|MAX_BYTES|cacheEpochs|readCache|treeCache|bytesCache|gitDiscoveryCache|gitStatusCache) = .+$/gm)
+  const api = new Function(...Object.keys(deps), [...constants, ...helpers.map(grabFunction),
+    'return { ' + helpers.join(', ') + ' }'].join('\n'))(...Object.values(deps))
+  check(api.localToRemote('\\srv\\dir\\a', 'C:/mirror', '/srv') === '/srv/dir/a', 'absolute remote path maps once on Windows')
+  check(api.sidebarEntriesFrom([{ name: 'a' }], '/srv')[0].path === '/srv/a', 'POSIX tree keeps forward slashes')
+  let denied = false
+  try { api.localToRemote('/srv-other/a', '/mirror', '/srv') } catch { denied = true }
+  check(denied, 'similar prefix outside remote workspace refused')
+  async function preview(tag) {
+    const res = { writeHead(code, headers) { Object.assign(this, { code, headers }) }, end(body) { this.body = body } }
+    await api.handleSidebarFile({ method: 'GET', url: '/sidebar/file?sessionId=1&path=/srv/a.png', headers: { 'if-none-match': tag } }, res)
+    return res
+  }
+  const first = await preview()
+  check(first.code === 200 && first.body.toString() === 'abc' && commands.length === 1 && commands[0].includes('base64'), 'preview combines metadata and content')
+  const next = await preview(first.headers.etag)
+  check(next.code === 304 && !next.body && commands.length === 1, 'conditional preview uses cached bytes without transport')
+  content = 'xyz'
+  api.invalidateRemoteCaches(profile, '/srv/a.png')
+  const changed = await preview(first.headers.etag)
+  check(changed.code === 200 && changed.body.toString() === 'xyz' && changed.headers.etag !== first.headers.etag, 'same-second equal-size edit invalidates preview')
+  check(!(await api.remoteFetchBytes(profile, '/srv/a.png', 2)).ok, 'smaller preview limit applies to cached data')
+  content = 'x'
+  check(!(await api.remoteFetchBytes(profile, '/srv/b.png', 10)).ok, 'truncated preview rejected')
+  const selected = join('/mirror', 'sub', 'b c')
+  async function git(method, repoRoot = selected) {
+    const res = {}
+    await api.interceptGitHandler({ method: 'POST', payload: { repoRoot, hash: '123456789' } }, res, method)
+    return res
+  }
+  const status = await git('status', '')
+  check(status.body.isRepo && status.body.repositories.length === 2 && status.body.repositories[1] === selected, 'status discovers nested repositories and ignores unsafe output')
+  for (const method of ['graph', 'history', 'diff']) {
+    const result = await git(method)
+    check((result.body.diff || result.body) === '/srv/sub/b c', method + ' targets selected repository')
+  }
+  const detail = await git('commit-info')
+  check(detail.body.message === 'body' && detail.body.refs.includes('main') && commands.at(-1)[0] === '/srv/sub/b c', 'remote commit details and refs')
+  check((await git('init')).code === 200 && commands.at(-1).join('|') === '/srv/sub/b c|init', 'init runs only at selected remote path')
+  check((await git('diff', '/mirror/../other')).code === 400, 'outside repoRoot rejected')
+  const bash = process.env.SSH_TEST_BASH || 'bash'
+  if (spawnSync(bash, ['-c', 'test -n "$BASH_VERSION"']).status === 0) {
+    const cwd = mkdtempSync(join(tmpdir(), 'ssh-repos-'))
+    try {
+      for (const dir of ['a/.git', 'sub/b c/.git', 'node_modules/pkg/.git', '.hidden/.git']) mkdirSync(join(cwd, dir), { recursive: true })
+      const scan = spawnSync(bash, ['-c', api.buildRepoScanCommand('.')], { cwd, encoding: 'utf8' })
+      check(scan.status === 0 && api.parseRepoScanOutput(scan.stdout).join('|') === 'a|sub/b c', 'real Bash scans ordinary folders, prunes hidden and dependency folders')
+    } finally { rmSync(cwd, { recursive: true, force: true }) }
+  } else console.log('  skip real scan (set SSH_TEST_BASH to a Bash executable)')
 }
 
 console.log('\n' + pass + ' passed, ' + fail + ' failed')

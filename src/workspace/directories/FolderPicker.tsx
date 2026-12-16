@@ -33,6 +33,8 @@ export interface FolderPickerProps {
   onChange: (path: string) => void
   /** With a Git URL the folder is the clone parent, so a folder that is already a workspace is allowed. */
   asParent: boolean
+  /** Stage a parent without registering an SSH workspace. */
+  onParent?: (path: string, profileId?: string, label?: string) => void
   /** Paths of the registered workspaces (duplicate check and "already a workspace" marks). */
   workspacePaths: readonly string[]
   /** Where the local browser starts ('' = the home directory). */
@@ -43,7 +45,7 @@ export interface FolderPickerProps {
   t: Translate
 }
 
-export function FolderPicker({ value, onChange, asParent, workspacePaths, startPath, disabled, t }: FolderPickerProps) {
+export function FolderPicker({ value, onChange, onParent, asParent, workspacePaths, startPath, disabled, t }: FolderPickerProps) {
   const [mode, setMode] = useState<'local' | 'cloud'>('local')
 
   const [localInput, setLocalInput] = useState('')
@@ -69,6 +71,7 @@ export function FolderPicker({ value, onChange, asParent, workspacePaths, startP
   const remoteSeq = useRef(0)
 
   const loadLocal = async (path: string): Promise<void> => {
+    onParent?.('')
     const seq = ++localSeq.current
     setLocalBusy(true)
     setLocalError(null)
@@ -90,6 +93,9 @@ export function FolderPicker({ value, onChange, asParent, workspacePaths, startP
 
   const loadRemote = async (nextProfileId: string, path: string): Promise<void> => {
     if (nextProfileId === '') return
+    onParent?.('')
+    setRemotePath('')
+    setRemoteEntries([])
     const seq = ++remoteSeq.current
     setRemoteBusy(true)
     setRemoteError(null)
@@ -137,6 +143,7 @@ export function FolderPicker({ value, onChange, asParent, workspacePaths, startP
   }, [])
 
   const switchMode = (next: 'local' | 'cloud'): void => {
+    if (next !== mode) onParent?.('')
     setMode(next)
     if (next === 'cloud' && profilesState === 'idle') void loadProfiles()
   }
@@ -147,11 +154,13 @@ export function FolderPicker({ value, onChange, asParent, workspacePaths, startP
 
   const chooseLocal = (): void => {
     if (disabled || localPath === '' || localTaken) return
+    if (onParent) return onParent(localPath)
     onChange(localPath)
   }
 
   const chooseRemote = async (): Promise<void> => {
     if (disabled || registering || profileId === '' || remotePath === '') return
+    if (onParent) return onParent(remotePath, profileId, profiles.find(item => item.id === profileId)?.name)
     setRegistering(true)
     setRemoteError(null)
     try {
@@ -222,7 +231,7 @@ export function FolderPicker({ value, onChange, asParent, workspacePaths, startP
               value={localInput}
               aria-label={t('config.ws.folder')}
               placeholder={t('config.ws.folderPathPlaceholder')}
-              onChange={(e) => { setLocalInput(e.target.value) }}
+              onChange={(e) => { onParent?.(''); setLocalInput(e.target.value) }}
               onKeyDown={(e) => {
                 if (e.key !== 'Enter') return
                 e.preventDefault()
@@ -271,7 +280,7 @@ export function FolderPicker({ value, onChange, asParent, workspacePaths, startP
           )}
           <div className="wgFolderFoot">
             <span className="wgFolderChosen" title={localPath}>{localPath}</span>
-            <Button variant="primary" disabled={disabled || localBusy || localPath === '' || localTaken} onClick={chooseLocal}>
+            <Button variant="primary" disabled={disabled || localBusy || localPath === '' || localTaken || (!!onParent && localInput !== localPath)} onClick={chooseLocal}>
               {t('config.ws.folderUse')}
             </Button>
           </div>
@@ -307,7 +316,7 @@ export function FolderPicker({ value, onChange, asParent, workspacePaths, startP
                   value={remoteInput}
                   aria-label={t('config.ws.folder')}
                   placeholder={t('config.ws.folderPathPlaceholder')}
-                  onChange={(e) => { setRemoteInput(e.target.value) }}
+                  onChange={(e) => { onParent?.(''); setRemoteInput(e.target.value) }}
                   onKeyDown={(e) => {
                     if (e.key !== 'Enter') return
                     e.preventDefault()
@@ -344,12 +353,12 @@ export function FolderPicker({ value, onChange, asParent, workspacePaths, startP
                   </button>
                 ))}
               </div>
-              <div className="wgFolderState">{t('config.ws.folderRemoteHint')}</div>
+              {!onParent && <div className="wgFolderState">{t('config.ws.folderRemoteHint')}</div>}
               <div className="wgFolderFoot">
                 <span className="wgFolderChosen" title={remotePath}>{remotePath}</span>
                 <Button
                   variant="primary"
-                  disabled={disabled || remoteBusy || registering || remotePath === ''}
+                  disabled={disabled || remoteBusy || registering || remotePath === '' || (!!onParent && remoteInput !== remotePath)}
                   onClick={() => { void chooseRemote() }}
                 >
                   {registering ? t('config.ws.folderRegistering') : t('config.ws.folderUse')}
@@ -361,7 +370,7 @@ export function FolderPicker({ value, onChange, asParent, workspacePaths, startP
         </>
       )}
 
-      <div className="wgFolderPicked">
+      {!onParent && <div className="wgFolderPicked">
         <span className="wgFolderChosen" title={value}>
           {value === '' ? t('config.ws.folderEmpty') : t('config.ws.folderPicked').replace('{path}', value)}
         </span>
@@ -370,7 +379,7 @@ export function FolderPicker({ value, onChange, asParent, workspacePaths, startP
             {t('config.ws.folderClear')}
           </button>
         )}
-      </div>
+      </div>}
     </div>
   )
 }

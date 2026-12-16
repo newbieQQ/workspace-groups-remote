@@ -1,353 +1,201 @@
-/**
- * Ctrl+R quick switch panel: two tabs over the framework's global hooks.
- *
- * - Workspaces tab: search real Workspaces, select one, then either start a
- *   New Session in it or jump straight to its most recently updated running
- *   session (the button reads the none-running state and disables).
- * - Sessions tab: every top-level session across workspaces — running ones
- *   pinned on top, everything else under them, both groups newest first; one
- *   click (or Enter) opens it. The shared search input filters by session or
- *   workspace title and never re-sorts, so the running-first order survives.
- *
- * Current-row marker: the open workspace (workspaces tab) and the open
- * session (sessions tab) render `.wgQuickRowCurrent`; with no current
- * session — or one no listed workspace holds — nothing is marked.
- *
- * Mount discipline: the parent conditionally mounts this component, so every
- * open starts from a fresh query/selection (quick-switcher semantics). The
- * overlay portals to document.body (sidebar ancestors clip `fixed`), sizes
- * itself like a launcher (top-anchored, 640px) instead of the host Modal's
- * 380px dialog, and handles Escape / mask click by itself. Pure data shaping
- * lives in quick.ts; this file only binds hooks + actions.
- */
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Button, StateDot } from '@deepseek-ai/dsh-client-ui-primitives'
-import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
-import type { SessionListState } from '@deepseek-ai/dsh-api-session-controller/client'
-import type { WorkspaceId, WorkspaceView } from '@deepseek-ai/dsh-api-workspace-controller/client'
+import type { SessionListState, SessionSearchResultItem } from '@deepseek-ai/dsh-api-session-controller/client'
 import type { SessionId } from '@deepseek-ai/dsh-session/types'
-import { activeWorkspaceId, allSessions, filterSessions, filterWorkspaces, latestRunningInWorkspace, runningCountByWorkspace, runningSessions } from './quick.ts'
+import type { GroupsBrowserProps } from '../ui/contract.ts'
+import { deriveSearchMatches, workspaceLabel } from '../sidebar/tree.ts'
 import { relativeTimeLabel } from '../sidebar/rows.tsx'
+import { allSessions, filterWorkspaces } from './quick.ts'
 
-/** Which surface of the quick panel is active. */
-export type QuickTab = 'workspaces' | 'sessions'
+const SEARCH_DEBOUNCE_MS = 250
+const SEARCH_QUERY_MAX_CODE_UNITS = 500
+function sanitizeSearchQuery(value: string): string {
+  const withoutNul = value.replaceAll('\0', '')
+  if (withoutNul.length <= SEARCH_QUERY_MAX_CODE_UNITS) return withoutNul
+  return withoutNul.slice(0, SEARCH_QUERY_MAX_CODE_UNITS)
+}
+interface RemoteSearchState {
+  query: string
+  status: 'idle' | 'loading' | 'ready' | 'error'
+  items: readonly SessionSearchResultItem[]
+  hasMore: boolean
+}
 
-/** The locale seat's translate function (same shape GroupsBrowser receives). */
-type Translate = PropsLocale<'workspaceGroups'>['t']
-
-/** Quick panel props: hooks snapshots + the two injected verbs + shared CSS context. */
-export type QuickPanelProps = {
-  /** Close request (Escape, mask click, action completed, or parent Ctrl+R toggle). */
-  onClose: () => void
-  /** Sessions list snapshot (drives running detection). */
-  list: SessionListState
-  /** Real workspaces in stable Host order. */
-  workspaces: readonly WorkspaceView[]
-  /** Registry-global archive set. */
-  archivedSessionIds: readonly SessionId[]
-  /** Category label per grouped workspace id (badge column; top-level absent). */
+type MatchArgs = Parameters<typeof deriveSearchMatches>
+export type QuickPanelProps = Pick<GroupsBrowserProps, 'searchSessions' | 'searchResultLimit' | 't'> & {
+  list: SessionListState; workspaces: MatchArgs[1]; config: MatchArgs[2]; foldersDoc: MatchArgs[7]
+  archivedSessionIds: MatchArgs[4]; current: SessionId | undefined; absorbed: ReadonlyMap<string, string>
   categoryByWorkspace: ReadonlyMap<string, string>
-  /** The Session the Conversation currently shows (mainView retention), if any. */
-  current: SessionId | undefined
-  /** Start a New Session in a workspace (injected share verb). */
-  startSession: (workspaceId?: WorkspaceId) => void
-  /** Open a real Session (injected share verb). */
-  openSession: (sessionId: SessionId) => void
-  /** Render clock for relative times (parent refreshes per render). */
-  now: number
-  /** Dictionary accessor (workspaceGroups namespace). */
-  t: Translate
+  startSession(id: MatchArgs[1][number]['workspaceId']): void
+  onClose(): void; open(id: SessionId): void; shortcutHint: string
 }
 
-/** Basename of a host path (both separators; shortens the workspace row sub-line). */
-function pathBasename(path: string): string {
-  const trimmed = path.replace(/[/\\]+$/, '')
-  const base = trimmed.split(/[/\\]/).pop()
-  return base !== undefined && base !== '' ? base : trimmed
-}
-
-/**
- * Render the quick switch panel (portaled overlay).
- * @param props - hooks snapshots + injected verbs.
- * @returns the panel element tree.
- */
-export function QuickPanel({
-  onClose,
-  list,
-  workspaces,
-  archivedSessionIds,
-  categoryByWorkspace,
-  current: currentSessionId,
-  startSession,
-  openSession,
-  now,
-  t,
-}: QuickPanelProps) {
-  const [tab, setTab] = useState<QuickTab>('workspaces')
+export function QuickPanel({ categoryByWorkspace, startSession, list, workspaces, config, foldersDoc, archivedSessionIds, current, absorbed,
+  onClose, open, searchSessions, searchResultLimit, shortcutHint, t }: QuickPanelProps) {
+  const [scope, setScope] = useState<'all' | 'workspaces' | 'sessions'>('all')
   const [query, setQuery] = useState('')
-  const [selectedId, setSelectedId] = useState<string | null>(null)
-  const [activeIndex, setActiveIndex] = useState(0)
-  const inputRef = useRef<HTMLInputElement>(null)
-  const activeRowRef = useRef<HTMLButtonElement>(null)
-
-  const archived = useMemo(() => new Set(archivedSessionIds), [archivedSessionIds])
-  const running = useMemo(() => runningSessions(list, archived), [list, archived])
-  const runCounts = useMemo(() => runningCountByWorkspace(running, workspaces), [running, workspaces])
-  const filtered = useMemo(
-    () => filterWorkspaces(workspaces, query, ws => categoryByWorkspace.get(ws.workspaceId as string)),
-    [workspaces, query, categoryByWorkspace],
-  )
-
-  // Where the user is right now: the open session and its owning workspace.
-  // Both may be absent (no mainView retention, or a session no listed
-  // workspace holds) — the current-row marker simply never renders then.
-  const currentWorkspaceId = useMemo(
-    () => activeWorkspaceId(workspaces, currentSessionId),
-    [workspaces, currentSessionId],
-  )
-
-  // Sessions tab data: every top-level session, running pinned on top then
-  // recency, filtered by the shared search query (filter never re-sorts).
-  const sessions = useMemo(
-    () => allSessions(list, archived, currentSessionId),
-    [list, archived, currentSessionId],
-  )
-  // Owning workspace title per session id (row sub-line + search field);
-  // first workspace wins — a session lives in exactly one.
-  const workspaceTitleBySession = useMemo(() => {
-    const map = new Map<SessionId, string>()
-    for (const workspace of workspaces) {
-      for (const sessionId of workspace.sessionIds) {
-        if (!map.has(sessionId)) map.set(sessionId, workspace.title)
-      }
-    }
-    return map
-  }, [workspaces])
-  const filteredSessions = useMemo(
-    () => filterSessions(sessions, query, s => workspaceTitleBySession.get(s.id)),
-    [sessions, query, workspaceTitleBySession],
-  )
-
-  const selected = selectedId === null
-    ? undefined
-    : workspaces.find(w => (w.workspaceId as string) === selectedId)
-  const selectedRunningId = selected === undefined ? undefined : latestRunningInWorkspace(list, selected)
-
-  // Focus the search input whenever a tab becomes reachable (both tabs own it).
+  const term = sanitizeSearchQuery(query).trim()
+  const normalizedQuery = scope === 'workspaces' ? '' : term
+  const [remoteSearch, setRemoteSearch] = useState<RemoteSearchState>({
+    query: '', status: 'idle', items: [], hasMore: false,
+  })
+  const searchInput = useRef<HTMLInputElement | null>(null)
+  const [active, setActive] = useState(0)
+  const activeRow = useRef<HTMLButtonElement>(null)
   useEffect(() => {
-    inputRef.current?.focus()
-  }, [tab])
-
-  // Keep the keyboard-active row visible while arrowing through the list.
+    const previous = document.activeElement
+    searchInput.current?.focus()
+    return () => { if (previous instanceof HTMLElement && previous.isConnected) previous.focus({ preventScroll: true }) }
+  }, [])
+  // Search debounce + abort, same posture as the official browser.
   useEffect(() => {
-    activeRowRef.current?.scrollIntoView({ block: 'nearest' })
-  }, [activeIndex])
-
-  /** Select the workspace and close (New Session verb). */
-  const launchNewSession = (workspace: WorkspaceView): void => {
-    startSession(workspace.workspaceId)
-    onClose()
-  }
-
-  /** Open a session row and close (sessions tab click or Enter). */
-  const launchSession = (sessionId: SessionId): void => {
-    openSession(sessionId)
-    onClose()
-  }
-
-  /** Switch tabs; the query carries over, the per-tab selection resets. */
-  const switchTab = (next: QuickTab): void => {
-    setTab(next)
-    setSelectedId(null)
-    setActiveIndex(0)
-  }
-
-  /** Search-input keyboard: arrows move the active row; Enter confirms it. */
-  const onSearchKeyDown = (e: KeyboardEvent<HTMLInputElement>): void => {
-    if (e.key === 'ArrowDown') {
-      e.preventDefault()
-      const max = (tab === 'workspaces' ? filtered.length : filteredSessions.length) - 1
-      setActiveIndex(i => Math.min(i + 1, Math.max(max, 0)))
-    } else if (e.key === 'ArrowUp') {
-      e.preventDefault()
-      setActiveIndex(i => Math.max(i - 1, 0))
-    } else if (e.key === 'Enter') {
-      e.preventDefault()
-      if (tab === 'workspaces') {
-        if (selected === undefined) {
-          const target = filtered[activeIndex]
-          if (target !== undefined) setSelectedId(target.workspaceId as string)
-        } else {
-          launchNewSession(selected)
-        }
-      } else {
-        const target = filteredSessions[activeIndex]
-        if (target !== undefined) launchSession(target.id)
-      }
+    if (normalizedQuery === '') {
+      setRemoteSearch({ query: '', status: 'idle', items: [], hasMore: false })
+      return
     }
-  }
-
-  /** Escape closes (capture so row buttons and the input can't swallow it). */
-  const onCardKeyDown = (e: KeyboardEvent<HTMLDivElement>): void => {
-    if (e.key === 'Escape') {
-      e.preventDefault()
-      e.stopPropagation()
-      onClose()
+    const controller = new AbortController()
+    setRemoteSearch({ query: normalizedQuery, status: 'loading', items: [], hasMore: false })
+    const timer = window.setTimeout(() => {
+      searchSessions(normalizedQuery, controller.signal).then((result) => {
+        if (controller.signal.aborted) return
+        setRemoteSearch({ query: normalizedQuery, status: 'ready', items: result.items, hasMore: result.hasMore })
+      }).catch(() => {
+        if (controller.signal.aborted) return
+        setRemoteSearch({ query: normalizedQuery, status: 'error', items: [], hasMore: false })
+      })
+    }, SEARCH_DEBOUNCE_MS)
+    return () => {
+      window.clearTimeout(timer)
+      controller.abort()
     }
+  }, [normalizedQuery, searchSessions])
+  const activeRemoteSearch = useMemo<RemoteSearchState>(
+    () => (remoteSearch.query === normalizedQuery
+      ? remoteSearch
+      : { query: normalizedQuery, status: 'loading', items: [], hasMore: false }),
+    [remoteSearch, normalizedQuery],
+  )
+  const searchMatches = useMemo(
+    () => (normalizedQuery === ''
+      ? undefined
+      : deriveSearchMatches(list, workspaces, config, normalizedQuery, archivedSessionIds, activeRemoteSearch, searchResultLimit, foldersDoc)),
+    [list, workspaces, config, normalizedQuery, archivedSessionIds, activeRemoteSearch, searchResultLimit, foldersDoc],
+  )
+  const sessions = useMemo(() => allSessions(list, new Set(archivedSessionIds), current).filter(s => !s.blank),
+    [list, archivedSessionIds, current])
+  const targets = useMemo(() => {
+    const owner = new Map<SessionId, string>()
+    for (const w of workspaces) for (const id of w.sessionIds) owner.set(id, absorbed.get(w.workspaceId) ?? w.workspaceId)
+    const result = new Map<string, typeof sessions[number]>()
+    for (const s of sessions) {
+      const id = owner.get(s.id)
+      if (id && !result.has(id)) result.set(id, s)
+    }
+    return result
+  }, [sessions, workspaces, absorbed])
+  const matches = useMemo(() => scope === 'sessions' ? [] : filterWorkspaces(
+    workspaces.filter(w => !absorbed.has(w.workspaceId)), term, w => categoryByWorkspace.get(w.workspaceId), workspaces.length),
+    [scope, workspaces, absorbed, term, categoryByWorkspace])
+  const ids = scope === 'workspaces' ? [] : searchMatches ? [...searchMatches.matchedIds] : sessions.map(s => s.id)
+  const count = matches.length + ids.length
+  const labels = useMemo(() => {
+    const titles = new Map<string, string>(workspaces.map(w => [w.workspaceId, w.title]))
+    const bySession = new Map<SessionId, string>()
+    for (const w of workspaces) {
+      const owner = absorbed.get(w.workspaceId)
+      const label = owner ? [titles.get(owner), w.title].filter(Boolean).join(' / ') : w.title
+      for (const id of w.sessionIds) bySession.set(id, label)
+    }
+    return bySession
+  }, [workspaces, absorbed])
+  const index = Math.min(active, count - 1)
+  const workspace = matches[index]
+  const activeId = ids[index - matches.length]
+  const switchTo = (w: MatchArgs[1][number], fresh: boolean) => {
+    const target = targets.get(w.workspaceId)
+    onClose()
+    if (target && !fresh) open(target.id)
+    else startSession(w.workspaceId)
   }
-
-  /** Mask click closes; clicks inside the card never reach the mask. */
-  const onOverlayMouseDown = (e: MouseEvent<HTMLDivElement>): void => {
-    if (e.target === e.currentTarget) onClose()
-  }
-
-  const selectWorkspace = (id: string): void => {
-    setSelectedId(id)
-    inputRef.current?.focus()
-  }
-
+  useEffect(() => { activeRow.current?.scrollIntoView?.({ block: 'nearest' }) }, [activeId, workspace?.workspaceId, index])
+  const choose = (id: SessionId) => { onClose(); open(id) }
+  const pending = !!normalizedQuery && activeRemoteSearch.status === 'loading'
+  const failed = !!normalizedQuery && activeRemoteSearch.status === 'error'
+  const now = Date.now()
   return createPortal(
-    <div className="wgQuickOverlay" onMouseDown={onOverlayMouseDown}>
-      <div
-        className="wgQuickCard"
-        role="dialog"
-        aria-modal="true"
-        aria-label={t('quick.title')}
-        onKeyDown={onCardKeyDown}
-      >
+    <div className="wgQuickOverlay" onMouseDown={e => { if (e.target === e.currentTarget) onClose() }}>
+      <div id="wg-quick-switch" className="wgQuickCard" role="dialog" aria-modal="true" aria-label={t('quick.combined')}
+        onKeyDown={e => {
+          if (e.nativeEvent.isComposing || e.keyCode === 229) return
+          if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onClose() }
+          if (e.key === 'Tab') {
+            e.preventDefault()
+            const controls = Array.from(e.currentTarget.querySelectorAll<HTMLElement>('input,button:not([tabindex="-1"])'))
+            const pos = controls.indexOf(e.target as HTMLElement)
+            controls[(pos + (e.shiftKey ? -1 : 1) + controls.length) % controls.length]?.focus()
+          }
+        }}>
         <div className="wgQuickHeader">
-          <span className="wgQuickTitle">{t('quick.title')}</span>
-          <div className="wgQuickTabs" role="tablist" aria-label={t('quick.title')}>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tab === 'workspaces'}
-              className={`wgQuickTab${tab === 'workspaces' ? ' wgQuickTabActive' : ''}`}
-              onClick={() => { switchTab('workspaces') }}
-            >
-              {t('quick.tab.workspaces')}
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={tab === 'sessions'}
-              className={`wgQuickTab${tab === 'sessions' ? ' wgQuickTabActive' : ''}`}
-              onClick={() => { switchTab('sessions') }}
-            >
-              {t('quick.tab.sessions')}
-              {running.length > 0 && <span className="wgQuickTabCount">{running.length}</span>}
-            </button>
-          </div>
+          <span className="wgQuickTitle">{t('quick.combined')}</span>
+          <button type="button" className="wgIconButton" aria-label={t('close')} onClick={onClose}>×</button>
         </div>
-
-        {/* Shared search: workspaces on one tab, sessions on the other. */}
+        <div className="wgQuickTabs">
+          {(['all', 'workspaces', 'sessions'] as const).map(key => (
+            <button key={key} type="button" aria-pressed={scope === key}
+              className={`wgQuickTab${scope === key ? ' wgQuickTabActive' : ''}`}
+              onClick={() => { setScope(key); setActive(0); searchInput.current?.focus() }}>
+              {t(key === 'all' ? 'quick.all' : key === 'workspaces' ? 'quick.tab.workspaces' : 'quick.tab.sessions')}
+            </button>
+          ))}
+        </div>
         <div className="wgQuickSearchWrap">
-          <input
-            ref={inputRef}
-            className="wgQuickSearch"
-            value={query}
-            placeholder={tab === 'workspaces' ? t('quick.search.placeholder') : t('quick.search.sessions')}
-            aria-label={tab === 'workspaces' ? t('quick.search.placeholder') : t('quick.search.sessions')}
-            onChange={(e) => {
-              setQuery(e.target.value)
-              setSelectedId(null)
-              setActiveIndex(0)
-            }}
-            onKeyDown={onSearchKeyDown}
-          />
+          <input ref={searchInput} className="wgQuickSearch" role="combobox" aria-expanded="true" aria-controls="wg-search-results"
+            aria-label={t('search')} placeholder={t('search.prompt')} maxLength={SEARCH_QUERY_MAX_CODE_UNITS}
+            aria-activedescendant={count ? `wg-hit-${index}` : undefined} value={query}
+            onChange={e => { setQuery(sanitizeSearchQuery(e.target.value)); setActive(0) }}
+            onKeyDown={e => {
+              if (e.nativeEvent.isComposing || e.keyCode === 229 || !count) return
+              if (e.key === 'Enter' && workspace) { e.preventDefault(); switchTo(workspace, e.shiftKey); return }
+              if (e.key === 'Enter' && activeId) { e.preventDefault(); choose(activeId) }
+              if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+                e.preventDefault(); setActive((index + (e.key === 'ArrowDown' ? 1 : -1) + count) % count)
+              }
+            }} />
         </div>
-        {tab === 'workspaces' ? (
-          <>
-            <div className="wgQuickList" role="listbox" aria-label={t('quick.tab.workspaces')}>
-              {filtered.map((workspace, i) => {
-                const id = workspace.workspaceId as string
-                const count = runCounts.get(id) ?? 0
-                const category = categoryByWorkspace.get(id)
-                const isCurrent = id === currentWorkspaceId
-                return (
-                  <button
-                    key={id}
-                    ref={i === activeIndex ? activeRowRef : undefined}
-                    type="button"
-                    role="option"
-                    aria-selected={selectedId === id}
-                    aria-current={isCurrent || undefined}
-                    className={
-                      `wgQuickRow${i === activeIndex ? ' wgQuickRowActive' : ''}${selectedId === id ? ' wgQuickRowSelected' : ''}${isCurrent ? ' wgQuickRowCurrent' : ''}`
-                    }
-                    onMouseEnter={() => { setActiveIndex(i) }}
-                    onClick={() => { selectWorkspace(id) }}
-                  >
-                    <span className="wgQuickRowMain">
-                      <span className="wgQuickRowTitle">{workspace.title}</span>
-                      {count > 0 && <span className="wgQuickRunBadge">● {count}</span>}
-                    </span>
-                    <span className="wgQuickRowSub">
-                      <span className="wgQuickRowPath">
-                        {category !== undefined ? `${category} · ${pathBasename(workspace.path)}` : pathBasename(workspace.path)}
-                      </span>
-                    </span>
-                  </button>
-                )
-              })}
-              {filtered.length === 0 && <div className="wgQuickEmpty">{t('quick.empty.workspaces')}</div>}
-            </div>
-            <div className="wgQuickFooter">
-              <span className="wgQuickSelected">
-                {selected === undefined ? t('quick.select.hint') : selected.title}
-              </span>
-              <Button
-                variant="outline"
-                disabled={selected === undefined || selectedRunningId === undefined}
-                onClick={() => { if (selectedRunningId !== undefined) launchSession(selectedRunningId) }}
-              >
-                {selectedRunningId !== undefined ? t('quick.action.running') : t('quick.action.noneRunning')}
-              </Button>
-              <Button
-                variant="primary"
-                disabled={selected === undefined}
-                onClick={() => { if (selected !== undefined) launchNewSession(selected) }}
-              >
-                {t('quick.action.newSession')}
-              </Button>
-            </div>
-          </>
-        ) : (
-          <div className="wgQuickList" role="listbox" aria-label={t('quick.tab.sessions')}>
-            {filteredSessions.map((session, i) => {
-              const workspaceTitle = workspaceTitleBySession.get(session.id) ?? ''
-              const isCurrent = session.id === currentSessionId
-              return (
-                <button
-                  key={session.id}
-                  ref={i === activeIndex ? activeRowRef : undefined}
-                  type="button"
-                  role="option"
-                  aria-selected={i === activeIndex}
-                  aria-current={isCurrent || undefined}
-                  className={`wgQuickRow${i === activeIndex ? ' wgQuickRowActive' : ''}${isCurrent ? ' wgQuickRowCurrent' : ''}`}
-                  onMouseEnter={() => { setActiveIndex(i) }}
-                  onClick={() => { launchSession(session.id) }}
-                >
-                  <span className="wgQuickRowMain">
-                    <StateDot state={session.running ? 'ongoing' : 'done'} />
-                    <span className="wgQuickRowTitle">{session.blank ? t('newSession') : session.displayTitle}</span>
-                    <span className="wgQuickTime">{relativeTimeLabel(session.updatedAt, now)}</span>
-                  </span>
-                  <span className="wgQuickRowSub">
-                    <span className="wgQuickRowPath">{workspaceTitle}</span>
-                  </span>
-                </button>
-              )
-            })}
-            {filteredSessions.length === 0 && <div className="wgQuickEmpty">{t('quick.empty.sessions')}</div>}
-          </div>
-        )}
-
-        <div className="wgQuickHint">{t('quick.hint')}</div>
+        <div className="wgSearchSummary" role="status">{pending ? t('search.pending') : failed ? t('search.unavailable') : t('search.results.aria')} · {count}</div>
+        <div className="wgQuickList" id="wg-search-results" role="listbox" aria-label={t('search.results.aria')}>
+          {matches.map((w, i) => {
+            const target = targets.get(w.workspaceId)
+            const category = categoryByWorkspace.get(w.workspaceId)
+            return <button key={`ws-${w.workspaceId}`} id={`wg-hit-${i}`} type="button" role="option" tabIndex={-1}
+              aria-selected={i === index} ref={i === index ? activeRow : undefined}
+              className={`wgQuickRow${i === index ? ' wgQuickRowActive' : ''}${current && w.sessionIds.includes(current) ? ' wgQuickRowCurrent' : ''}`}
+              onMouseDown={e => e.preventDefault()} onClick={e => switchTo(w, e.shiftKey)}>
+              <span className="wgQuickRowMain"><span className="wgQuickRowTitle">{w.title}</span>
+                <span className="wgQuickTime">{t('quick.tab.workspaces')}{category && ' · ' + category}</span></span>
+              <span className="wgQuickRowSub"><span className="wgQuickRowPath" title={w.path}>{w.path}</span>
+                <span className="wgQuickTime">{target ? (target.running ? '● ' : '') + target.displayTitle : t('quick.action.newSession')}</span></span>
+            </button>
+          })}
+          {ids.map((id, offset) => {
+            const i = offset + matches.length
+            const session = list.byId[id]
+            if (!session) return null
+            const snippet = searchMatches?.snippetsBySession.get(id)
+            return <button key={id} id={`wg-hit-${i}`} type="button" role="option" tabIndex={-1} aria-selected={i === index}
+              ref={i === index ? activeRow : undefined}
+              className={`wgQuickRow${i === index ? ' wgQuickRowActive' : ''}${id === current ? ' wgQuickRowCurrent' : ''}`}
+              onMouseDown={e => e.preventDefault()} onClick={() => choose(id)}>
+              <span className="wgQuickRowMain"><span className="wgQuickRowTitle">{session.running && '● '}{session.displayTitle}</span>
+                <span className="wgQuickTime">{relativeTimeLabel(session.updatedAt, now)}</span></span>
+              {snippet && <span className="wgSearchPreview">{snippet}</span>}
+              <span className="wgQuickRowSub"><span className="wgQuickRowPath">{labels.get(id) || workspaceLabel(session.cwd)}</span></span>
+            </button>
+          })}
+          {!pending && !failed && !count && <div className="wgQuickEmpty">{t('search.noMatches')}</div>}
+        </div>
+        <div className="wgQuickHint">{searchMatches?.hasMore && <>{t('search.hasMore')} · </>}{shortcutHint && shortcutHint + ' · '}{t(workspace ? 'quick.keys' : 'search.keys')}</div>
       </div>
-    </div>,
-    document.body,
+    </div>, document.body,
   )
 }

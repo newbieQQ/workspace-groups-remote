@@ -12,7 +12,7 @@
 </p>
 
 <p align="center">
-<a href="https://git.qyhhh.top/DeepsSeekHarness/workspace-groups-remote"><img alt="version" src="https://img.shields.io/badge/version-1.5.0-2f6feb"></a>
+<a href="https://git.qyhhh.top/DeepsSeekHarness/workspace-groups-remote"><img alt="version" src="https://img.shields.io/badge/version-1.6.0-2f6feb"></a>
   <img alt="license" src="https://img.shields.io/badge/license-MIT-3fb950">
   <img alt="platform" src="https://img.shields.io/badge/platform-DeepSeek%20Harness-5b6bff">
   <img alt="node" src="https://img.shields.io/badge/node-%E2%89%A5%2020-339933">
@@ -31,7 +31,7 @@
 - **Remote-SSH 设置页** —— 连接卡片、密钥/密码认证、从系统 SSH 配置导入、按工作区的写回与同步设置。（1.3.0）
 - **修复重复的远程文件夹** —— 同一远程目录换种写法不再重复注册。
 - **会话标签栏** —— 打开、切换、固定、重命名、拖动排序与关闭标签。
-- **搜索与保存** —— 保留分组层级搜索会话；分组、排序、标签和文件夹设置刷新或重启后仍生效。
+- **搜索与快速切换** —— 按 Alt + Shift + Q 或 Alt + Shift + F，搜索工作区名称、路径、分类、会话标题或正文。选中工作区后按 Enter 切换，按 Shift + Enter 新建会话。
 
 ## 🚀 安装
 

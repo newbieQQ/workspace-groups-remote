@@ -19,6 +19,7 @@ import type { SessionTabsInstance, SessionTabsState } from '../tabs/tab-store.ts
 export type WorkspaceGroupsStoreHandle = ReturnType<typeof createGroupsViewStore>;
 /** Injected share (arrives via the register inject factory). */
 export type GroupsBrowserInjected = {
+    shortcutService?: import('../quick/useQuickSwitch.ts').SidebarShortcuts | undefined;
     /**
      * Reserved hooks compartment. `directoryFlow` reports the
      * `sidebar.workspaces.directoryFlow` hole as occupied: the official

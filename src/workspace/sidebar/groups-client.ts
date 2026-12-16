@@ -164,6 +164,7 @@ export function apply(ctx: Context): void {
   }
 
   const browserInjected = (): GroupsBrowserInjected => ({
+    shortcutService: ctx.get('shortcuts') as GroupsBrowserInjected['shortcutService'],
     // Navigation verbs belong to the shipped ui-workspace service: it owns the
     // retained `mainView` selection, supersession and pending-navigation
     // cancellation (0.1.6 moved them out of `ctx.sessions`).

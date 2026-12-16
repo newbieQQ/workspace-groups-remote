@@ -66,8 +66,9 @@ export declare function validateFoldersDocument(raw: unknown): FoldersDocument;
  * empty document: folders are a convenience, and a broken sidecar must not take
  * the tree down with it.
  * @param path - overlay file path.
+ * @param strict - fail closed for the editable API, except on first use.
  */
-export declare function readFoldersDocument(path: string): Promise<FoldersDocument>;
+export declare function readFoldersDocument(path: string, strict?: boolean): Promise<FoldersDocument>;
 /**
  * Atomically replace the overlay file: write a same-directory temp file,
  * fsync it, then rename over the target. A crash never leaves a torn JSON at

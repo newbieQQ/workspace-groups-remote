@@ -410,12 +410,15 @@ export function validateFoldersDocument(raw: unknown): FoldersDocument {
  * empty document: folders are a convenience, and a broken sidecar must not take
  * the tree down with it.
  * @param path - overlay file path.
+ * @param strict - fail closed for the editable API, except on first use.
  */
-export async function readFoldersDocument(path: string): Promise<FoldersDocument> {
+export async function readFoldersDocument(path: string, strict = false): Promise<FoldersDocument> {
   try {
     const text = await readFile(path, 'utf8')
-    return parseFoldersDocument(JSON.parse(text))
-  } catch {
+    const raw = JSON.parse(text)
+    return strict ? validateFoldersDocument(raw) : parseFoldersDocument(raw)
+  } catch (error) {
+    if (strict && (error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
     return EMPTY_FOLDERS_DOCUMENT
   }
 }

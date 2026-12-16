@@ -31,6 +31,7 @@
  *
  * Core workspace.json / session storage is never touched.
  */
+import { prepareTabsWrite, preserveBeforeUpgrade } from './workspace/upgrade.ts'
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import type { GroupsContext } from './shared/context-types.ts'
 import { defaultConfigPath, readGroupsConfig } from './workspace/groups/host-config.ts'
@@ -205,6 +206,7 @@ export function apply(ctx: GroupsContext): void {
         return
       }
       try {
+        await prepareTabsWrite(tabsPath)
         await writeTabsDocument(tabsPath, documentForTabs(parsed))
       } catch (error) {
         writeError(res, 500, `workspace-groups: failed to write tabs: ${error instanceof Error ? error.message : String(error)}`)
@@ -253,8 +255,9 @@ export function apply(ctx: GroupsContext): void {
       let current
       try {
         current = await readManualGroups(manualPath)
-      } catch {
-        current = { categories: [], assignments: {} }
+      } catch (error) {
+        writeError(res, 500, `workspace-groups: failed to read manual overlay: ${error instanceof Error ? error.message : String(error)}`)
+        return
       }
       if ((manual.revision ?? 0) !== (current.revision ?? 0)) {
         const body = JSON.stringify({ manual: current })
@@ -268,6 +271,7 @@ export function apply(ctx: GroupsContext): void {
       }
       const stored = { ...manual, revision: (current.revision ?? 0) + 1 }
       try {
+        await preserveBeforeUpgrade(manualPath)
         await writeManualGroups(manualPath, stored)
       } catch (error) {
         writeError(res, 500, `workspace-groups: failed to write manual overlay: ${error instanceof Error ? error.message : String(error)}`)
@@ -321,11 +325,13 @@ export function apply(ctx: GroupsContext): void {
     path: '/workspace-groups/folders',
     handler: async (req, res) => {
       if (req.method === 'GET' || req.method === 'HEAD') {
-        // The reader is tolerant by construction (a missing or torn sidecar is
-        // the empty document), so it cannot fail a GET. `remoteBase` rides along
-        // so the browser knows which projects are remote-ssh mirrors and must
-        // only accept subdirectories of their own mirror as extra folders.
-        const document = await readFoldersDocument(foldersPath)
+        let document
+        try {
+          document = await readFoldersDocument(foldersPath, true)
+        } catch (error) {
+          writeError(res, 500, `workspace-groups: failed to read folders: ${error instanceof Error ? error.message : String(error)}`)
+          return
+        }
         const body = JSON.stringify({ ...document, remoteBase: defaultRemoteMirrorBase() })
         res.writeHead(200, {
           'Content-Type': 'application/json; charset=utf-8',
@@ -364,7 +370,13 @@ export function apply(ctx: GroupsContext): void {
       // revision. A stale writer (a second window holding an older document)
       // gets the current document back with 409 instead of silently
       // overwriting the other window's edits.
-      const current = await readFoldersDocument(foldersPath)
+      let current
+      try {
+        current = await readFoldersDocument(foldersPath, true)
+      } catch (error) {
+        writeError(res, 500, `workspace-groups: failed to read folders: ${error instanceof Error ? error.message : String(error)}`)
+        return
+      }
       if ((document.revision ?? 0) !== (current.revision ?? 0)) {
         const body = JSON.stringify(current)
         res.writeHead(409, {
@@ -377,6 +389,7 @@ export function apply(ctx: GroupsContext): void {
       }
       const stored = { ...document, revision: (current.revision ?? 0) + 1 }
       try {
+        await preserveBeforeUpgrade(foldersPath)
         await writeFoldersDocument(foldersPath, stored)
       } catch (error) {
         writeError(res, 500, `workspace-groups: failed to write folder overlay: ${error instanceof Error ? error.message : String(error)}`)

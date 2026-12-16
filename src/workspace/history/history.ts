@@ -13,5 +13,5 @@ export function recentSessions(rows: readonly SessionNode[], current: string | u
     for (const row of older.slice(0, 5 - recent.length)) visible.add(row)
   }
   return rows.filter(row => visible.has(row) || !Number.isFinite(row.updatedAt) ||
-    row.id === current || row.running || row.runningSubagentCount > 0 || row.pendingInteraction != null)
+    row.id === current || row.running || row.pendingInteraction != null)
 }

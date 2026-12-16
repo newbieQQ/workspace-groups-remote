@@ -15,8 +15,8 @@ it('shows all sessions updated within three days even above five', () => {
 })
 it('includes the exact cutoff and keeps actionable sessions visible', () => {
   const fresh = [0.1,0.2,0.3,0.4,0.5].map(n => row(String(n), n*day))
-  const rows = [...fresh, row('a', 3*day), row('old', 3*day+1), row('active', 9*day), row('run', 8*day, {running:true}), row('ask', 8*day, {pendingInteraction:'question'}), row('child', 8*day, {runningSubagentCount:1})]
-  expect(recentSessions(rows, 'active', now).map(x => x.id)).toEqual(['0.1','0.2','0.3','0.4','0.5','a','active','run','ask','child'])
+  const rows = [...fresh, row('a', 3*day), row('old', 3*day+1), row('active', 9*day), row('run', 8*day, {running:true}), row('ask', 8*day, {pendingInteraction:'question'}), row('child', 8*day)]
+  expect(recentSessions(rows, 'active', now).map(x => x.id)).toEqual(['0.1','0.2','0.3','0.4','0.5','a','active','run','ask'])
 })
 it('keeps up to five regardless of age and fills short windows by activity', () => {
   const rows = [30, 9, 2, 12, 1, 8, 10].map(n => row(String(n), n*day))
